@@ -7,6 +7,8 @@ import { makeScene, PX } from './render.js';
 import { SHIPS, ORDER } from './ships.js';
 import { Pilot } from './pilot.js';
 import { Audio } from './audio.js';
+import { MODES, STORY, starsOf, starText } from './modes.js';
+import { CAST } from './story.js';
 
 const app = window.VikoApp;                            // only in the Android app: share, copy, paste
 const $ = id => document.getElementById(id), stage = $('stage'), snd = new Audio();
@@ -29,7 +31,7 @@ function gauge(ms) {                                 // a window of 150 frames; 
   if (l[75] > 19.5 || l[127] > 27) { if (++slowN > 1) { slowN = 0; setLite(lite + 1); } } else slowN = 0;
 }
 function setLite(n) { lite = n; store.set('lite', n); scene.ease(n); layout(); }
-prog.pact ??= {}; prog.cells ??= 0; const pactOn = () => prog.dMax ? prog.pact : {};
+prog.pact ??= {}; prog.cells ??= 0; prog.best ??= {}; prog.story ??= { stars: [], fails: [] }; const pactOn = () => prog.dMax ? prog.pact : {};
 const gate = w => !w || (w === 1 ? prog.feats.boss : prog.feats.reach2 || prog.feats.queen || prog.feats.city);
 
 // ---------- layout ----------
@@ -68,7 +70,7 @@ const buzz = p => { if (opt.vibe) try { navigator.vibrate?.(p); } catch { } };
 function dragon() { if (sim && screen === 'play' && sim.ulti()) { stop = 0.32; stopK = 0.25; buzz([20, 30, 60]); } }
 
 // ---------- screens ----------
-const VIEWS = { title: 'title', scores: 'scores', hangar: 'hangar', choice: 'choice', pause: 'paused', end: 'end', demo: 'demo', pact: 'pact', route: 'route', daily: 'daily', fin: 'fin' };
+const VIEWS = { title: 'title', scores: 'scores', hangar: 'hangar', choice: 'choice', pause: 'paused', end: 'end', demo: 'demo', pact: 'pact', route: 'route', daily: 'daily', fin: 'fin', quest: 'quest', story: 'story', talk: 'talk' };
 function show(s) { screen = s; $('recap').hidden = true; idle = 0; for (const k in VIEWS) $(VIEWS[k]).hidden = k !== s; $('hud').hidden = !['play', 'choice', 'route', 'pause', 'demo'].includes(s); $('ult').hidden = s !== 'play' && s !== 'demo'; $('pause').hidden = s === 'demo'; $('hold').hidden = $('tip').hidden = true; fingers.clear(); lead = null; keys.clear(); }
 const caps = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toUpperCase();      // arcade capitals carry no accents
 const fmt = n => String(Math.round(n)), mmss = t => Math.floor(t / 60) + ' min ' + String(Math.floor(t % 60)).padStart(2, '0'), hiScore = () => prog.scores[0][1];
@@ -113,9 +115,9 @@ async function share() {
   try { await navigator.share({ text: t }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(t); $('dyShare').textContent = 'TEXTE COPIE'; } catch { const r = $('dyT'); r.value = t; r.hidden = false; r.focus(); r.select(); $('dyShare').textContent = 'TEXTE CI-DESSUS'; }
 }
-function begin(save, D) {
+function begin(save, D, M) {                          // M: a mission, { mode, ch }
   scene.reset(); D = D || (save?.daily ? dailyOf(save.daily) : null); const lv = D ? 'normal' : save?.level || opt.level, L = LEVELS[lv]; frames = []; frameT = 0; finale = 0; stop = 0; news = []; place = -1; clock = makeClock(); credit = Math.max(0, credit - 1);
-  sim = new Sim({ H, seed: save?.seed || 1 + Math.floor(Math.random() * 1e9), level: lv, ship: prog.ship, world: gate(prog.from) ? prog.from || 0 : 0, adaptive: opt.adaptive, rank: opt.adaptive ? (prog.rank[lv] ?? 0.3) * 0.85 : (L.min + L.max) / 2, help: opt.help ? Math.min(3, prog.fails) : 0, pact: { ...pactOn() }, guide: !save && !D && (prog.tuto === 1 || (!prog.tuto && !prog.runs)) ? 1 : 0, save, ...(D ? { seed: D.seed, ship: D.ship, world: D.world, daily: D.d, adaptive: false, rank: 0.32, help: 0, pact: {} } : {}) });
+  sim = new Sim({ H, seed: save?.seed || 1 + Math.floor(Math.random() * 1e9), level: lv, ship: prog.ship, world: gate(prog.from) ? prog.from || 0 : 0, adaptive: opt.adaptive, rank: opt.adaptive ? (prog.rank[lv] ?? 0.3) * 0.85 : (L.min + L.max) / 2, help: opt.help ? Math.min(3, prog.fails) : 0, pact: { ...pactOn() }, guide: !save && !D && (prog.tuto === 1 || (!prog.tuto && !prog.runs)) ? 1 : 0, save, ...(M ? { ...M, seed: 1 + Math.floor(Math.random() * 1e9), pact: {}, level: opt.level, help: M.mode === 'histoire' ? Math.min(3, Math.floor((prog.story.fails[M.ch] || 0) / 2)) : 0, guide: M.mode === 'histoire' && !M.ch && !prog.runs && !prog.tuto ? 1 : 0 } : {}), ...(D ? { seed: D.seed, ship: D.ship, world: D.world, daily: D.d, adaptive: false, rank: 0.32, help: 0, pact: {} } : {}) });
   if (!save) { prog.runs++; keep(); } if (sim.guide) { prog.taught = 1; if (prog.runs === 1) prog.tuto = 1; } face(); show('play'); hud(true); mark(); lesson();
 }
 // ---------- the first lesson ----------
@@ -124,8 +126,8 @@ function lesson() {
   const g = sim?.guide || 0; $('tip').hidden = !g || screen !== 'play'; if (!g) { if (prog.tuto !== 2 && prog.runs) { prog.tuto = 2; prog.taught = 1; keep(); } return; }
   $('tipN').textContent = `INITIATION ${g}/3`; $('tipT').textContent = LESSON[g][0]; $('tipP').textContent = g === 3 ? (touch ? 'Touche son bouton, ou pose un second doigt.' : 'Appuie sur Espace.') : g === 1 && !touch ? 'Bouge la souris : le vaisseau suit, et tu tires sans rien faire.' : LESSON[g][1];
 }
-function mark() { if (sim.state !== 'room' || pilot) return; checkpoint = sim.snapshot(); store.set('run', checkpoint); }
-function pause() { if (screen !== 'play' || sim.state !== 'room') return; show('pause'); $('build').innerHTML = loadout(sim); $('build').scrollTop = 0; snd.mode = 'calm'; }
+function mark() { if (sim.state !== 'room' || pilot || sim.q) return; checkpoint = sim.snapshot(); store.set('run', checkpoint); }
+function pause() { if (screen !== 'play' || sim.state !== 'room') return; show('pause'); $('pauseP').textContent = sim.q ? 'Une mission quittée est à recommencer.' : 'La partie est gardée au début de chaque salle.'; $('build').innerHTML = loadout(sim); $('build').scrollTop = 0; snd.mode = 'calm'; }
 function resume() { show('play'); lesson(); }
 const icon = (c, kind, n) => c.fusion ? `<span class="mix" style="width:${n}px;height:${n}px">${c.need.map(q => icon(CARD[q], kind, Math.round(n * 0.62))).join('')}</span>` : c.ulti ? `<img src="img/head_${kind}.png" alt="" style="width:${n}px">` : `<i class="ic" style="width:${n}px;height:${n}px;background-size:${19 * n}px ${n}px;background-position:${-n * ICONS.indexOf(c.icon)}px 0"></i>`;
 const pips = (l, max, next) => `<em>${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : next && i === l ? 'nx' : ''}"></i>`).join('')}</em>`;
@@ -142,7 +144,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { pau
 
 const ICONS = ['canon', 'cadence', 'power', 'missile', 'orb', 'pierce', 'chain', 'graze', 'magnet', 'hull', 'phase', 'rage', 'repair', 'glass', 'shell', 'hunter', 'smoke', 'haste', 'luck'];
 function choice() {
-  show('choice'); snd.mode = 'calm'; const s = sim, at = performance.now(), hurt = s.hp < s.maxHp && !s.picks; $('choiceT').textContent = s.rare ? 'Carte rare' : 'Choisis'; $('choiceSub').textContent = s.rare && s.step7 < 6 ? `${s.W.miniName} : vaincu${s.world === 0 ? 's' : s.world === 2 ? 'e' : ''}. Prends ton trophée.` : s.picks ? (s.picks > 1 ? `Encore ${s.picks} cartes de départ.` : 'Ta carte de départ.') : s.step7 === 6 ? `${WORLDS[s.world].bossName} : vaincue. Coque réparée, trophée à prendre. Cap sur ${WORLDS[s.world + 1].name.toLowerCase()} !` : `Salle ${s.step7 + 1} sur 7 terminée. Coque : ${s.hp} sur ${s.maxHp}.`; $('repair').hidden = !hurt || s.rare; $('cards').className = s.cards.length > 3 ? 'four' : ''; $('repair').children[1].textContent = 'REPARER ' + s.mend;
+  show('choice'); snd.mode = 'calm'; const s = sim, at = performance.now(), hurt = (s.hp < s.maxHp || s.wall < s.wallMax && s.goal === 'garder') && !s.picks; $('choiceT').textContent = s.rare ? 'Carte rare' : 'Choisis'; $('choiceSub').textContent = s.rare && s.step7 < 6 ? `${s.W.miniName} : vaincu${s.world === 0 ? 's' : s.world === 2 ? 'e' : ''}. Prends ton trophée.` : s.picks ? (s.picks > 1 ? `Encore ${s.picks} cartes de départ.` : 'Ta carte de départ.') : s.step7 === 6 ? `${WORLDS[s.world].bossName} : vaincue. Coque réparée, trophée à prendre. Cap sur ${WORLDS[s.world + 1].name.toLowerCase()} !` : s.q ? legOf(s) + (s.goal === 'garder' ? ` : la barrière tient à ${s.wall} sur ${s.wallMax}.` : s.goal === 'sauver' ? ` : ${s.saved} sauvés, ${s.lost} disparu${s.lost > 1 ? 's' : ''}.` : ' : terminé.') + ` Coque : ${s.hp} sur ${s.maxHp}.` : `Salle ${s.step7 + 1} sur 7 terminée. Coque : ${s.hp} sur ${s.maxHp}.`; $('repair').hidden = !hurt || s.rare; $('cards').className = s.cards.length > 3 ? 'four' : ''; $('repair').children[1].textContent = s.goal === 'garder' ? 'TOUT REPARER' : 'REPARER ' + s.mend;
   $('cards').innerHTML = s.cards.map(id => { const c = CARD[id], l = s.up[id] || 0, opens = !l && FUSIONS.find(f => !s.up[f.id] && f.need.includes(id) && f.need.every(n => n === id || s.up[n])); return `<button class="card tri${c.ulti ? ' dragon' : c.fusion ? ' fusion' : c.rare ? ' rare' : ''}" data-id="${id}">${icon(c, s.st.kind, 60)}<div><b class="ar">${c.fusion ? 'FUSION : ' : ''}${caps(c.name)}</b><span>${c.text}</span>${opens ? `<span class="opens">Ouvre la fusion ${opens.name}.</span>` : ''}${c.fusion || c.rare ? '' : pips(l, c.max, true)}</div></button>`; }).join('');
   const take = id => { if (performance.now() - at < 450 || screen !== 'choice') return; snd.play(id === 'repair' ? 'heal' : 'card'); buzz(15); s.choose(id); if (s.state !== 'room') { react(); return; } warp = 1.3; show('play'); mark(); hud(true); lesson(); };
   for (const b of $('cards').children) b.onclick = () => take(b.dataset.id); $('repair').onclick = () => take('repair');
@@ -152,18 +154,68 @@ function route() {                                   // two ways to the next roo
   $('roads').innerHTML = s.routes.map((r, i) => { const m = MODS[r.mod], k = w.sky[r.id]; return `<button class="road${m.risk ? ' risk' : ''}" data-i="${i}"><i style="background:${k > 6 ? '' : `url(img/planet${k}.png) 80% 35%/auto no-repeat,`}url(img/neb${k}.png) 50% 20%/100% auto"></i><div><b class="ar">${caps(w.rooms[r.id].name)}</b><em class="ar">${caps(m.name)}</em><span>${m.text}</span></div></button>`; }).join('');
   for (const b of $('roads').children) b.onclick = () => { if (performance.now() - at < 450 || screen !== 'route') return; snd.play('card'); buzz(15); s.takeRoute(+b.dataset.i); warp = 1.3; show('play'); mark(); hud(true); };
 }
-function feat(id) { if (prog.feats[id] || (sim?.daily && !['five', 'flawless'].includes(id))) return; prog.feats[id] = 1; keep(); const n = ORDER.find(k => SHIPS[k].feat === id); if (n) { news.push(SHIPS[n].name); snd.play('ready'); } }
+function feat(id) { if (prog.feats[id] || ((sim?.daily || sim?.q) && !['five', 'flawless'].includes(id))) return; prog.feats[id] = 1; keep(); const n = ORDER.find(k => SHIPS[k].feat === id); if (n) { news.push(SHIPS[n].name); snd.play('ready'); } }
+// ---------- missions: rescue, defence, story ----------
+const legOf = s => s.q.id === 'garder' ? 'Assaut ' + (s.at + 1) : s.q.id === 'sauver' ? `Salle ${s.at + 1} sur 9` : `Étape ${s.at + 1} sur 3`;
+const mine = () => ORDER.filter(k => prog.owned.includes(k));
+function pickShip() {                                  // the same little chooser on both mission screens
+  const S = SHIPS[prog.ship]; for (const r of document.querySelectorAll('.pickship')) {
+    r.innerHTML = `<button class="arrow" aria-label="Vaisseau précédent"></button><img src="img/${prog.ship}.png" alt=""><p><b class="ar">${caps(S.name)}</b><span>${S.role}</span></p><button class="arrow r" aria-label="Vaisseau suivant"></button>`;
+    [r.firstChild, r.lastChild].forEach((b, i) => { b.onclick = () => { const l = mine(); prog.ship = l[(l.indexOf(prog.ship) + (i ? 1 : -1) + l.length) % l.length]; keep(); snd.play('tap'); pickShip(); }; });
+  }
+}
+let mission = 'sauver', chat = null;
+function quest(id) {
+  sim = pilot = null; snd.quiet = false; snd.mode = 'menu'; scene.reset(); mission = id; const q = MODES[id], b = prog.best[id]; scene.setSky(id === 'sauver' ? 2 : 9); show('quest'); $('qT').textContent = q.name; $('qRules').innerHTML = q.rules.map(r => `<li>${r.replace(/ ([?!:;])/g, '\u00a0$1')}</li>`).join('');
+  $('qArt').innerHTML = (id === 'sauver' ? [['inno0_1', 42], ['inno1_1', 42], ['rapt_0', 96], ['inno2_1', 42]] : [['egg', 104]]).map(([k, w]) => `<img src="img/${k}.png" alt="" style="width:${w}px">`).join('');
+  $('qBest').innerHTML = b ? (id === 'sauver' ? `<dt>MEILLEUR SAUVETAGE</dt><dd>${b.n}</dd>` : `<dt>MEILLEUR ASSAUT</dt><dd>${b.n}</dd>`) + `<dt>MEILLEUR SCORE</dt><dd>${fmt(b.score)}</dd>` : ''; pickShip();
+}
+const doneCh = () => { let n = 0; while (prog.story.stars[n]) n++; return n; };
+const starRow = m => `<span class="stars">${[1, 2, 4].map(b => `<i class="${m & b ? 'on' : ''}"></i>`).join('')}</span>`;
+function story() {
+  sim = pilot = null; snd.quiet = false; snd.mode = 'menu'; scene.reset(); const n = doneCh(), total = prog.story.stars.reduce((a, m) => a + [1, 2, 4].filter(b => m & b).length, 0); scene.setSky([3, 9, 16][STORY[Math.min(n, 8)].w]); show('story'); $('stSum').textContent = `ETOILES : ${total} SUR 27`;
+  $('stList').innerHTML = STORY.map((c, i) => { const m = prog.story.stars[i] || 0, f = prog.story.fails[i] || 0, miss = starText({ goal: c.rooms.map(r => r[1]).find(Boolean) || '' }).filter((_, k) => !(m & 1 << k)); return `<button class="chap${i === n ? ' next' : ''}" ${i > n ? 'disabled' : ''}><u class="ar">${i + 1}</u><b class="ar">${caps(c.name)}</b>${i > n ? '' : starRow(m)}<span>${i > n ? 'Termine le chapitre précédent.' : m === 7 ? WORLDS[c.w].name + '. Trois étoiles, bravo !' : m ? 'Il manque : ' + miss.join(', ').toLowerCase() + '.' : WORLDS[c.w].name + '.' + (f > 1 ? ` Coque renforcée de ${Math.min(3, f >> 1)} pour t’aider.` : '')}</span></button>`; }).join('');
+  [...$('stList').children].forEach((b, i) => { b.onclick = () => { snd.start(); snd.play('coin'); tell(i); }; }); pickShip(); $('stList').children[Math.min(n, 8)].scrollIntoView({ block: 'center' });
+}
+function tell(ch) { const c = STORY[ch]; scene.setSky(WORLDS[c.w].sky ? Object.values(WORLDS[c.w].sky)[ch % 3 * 2] : c.w * 7); talk(c.before, `${ch + 1}. ${c.name}`, () => begin(null, null, { mode: 'histoire', ch })); }
+function talk(lines, title, then) { chat = { lines: lines.map(([w, l]) => [w, l.replace(/ ([?!:;])/g, '\u00a0$1')]), i: -1, then, t: 0, n: 0 }; $('tkCh').textContent = title; show('talk'); nextLine(); }
+function nextLine() {
+  if (!chat) return; const c = chat; if (c.i >= 0 && c.n < c.lines[c.i][1].length) { c.n = 1e4; $('tkTxt').textContent = c.lines[c.i][1]; return; }
+  if (++c.i >= c.lines.length) return endTalk(); const [who] = c.lines[c.i]; c.n = 0; c.t = 0; $('tkImg').src = `img/port_${who}.png`; $('tkWho').textContent = caps(CAST[who]); $('tkTxt').textContent = ''; $('talk').classList.toggle('foe', who === 'kuroda'); if (who === 'ryu') { snd.play('hatch'); scene.flashOf(0.8, 0xffc83d); }
+}
+function endTalk() { const f = chat?.then; chat = null; f?.(); }
+function typing(dt) { const c = chat; if (!c || c.i < 0) return; const l = c.lines[c.i], was = Math.floor(c.n); if (was >= l[1].length) return; c.n = reduced ? 1e4 : c.n + dt * 46; const n = Math.floor(c.n); if (n !== was) { $('tkTxt').textContent = l[1].slice(0, n); if (n >> 2 !== was >> 2) snd.play('talk', l[0]); } }
+function closeMission(win) {
+  const s = sim, q = s.q, dur = s.t; prog.last = Math.round(s.score); let m = 0, extra = 0, better = false; place = -1;
+  if (q.id === 'histoire') {
+    const was = prog.story.stars[q.ch] || 0; if (win) { starsOf(s).forEach((b, i) => { if (b) m |= 1 << i; }); prog.story.stars[q.ch] = was | m; prog.story.fails[q.ch] = 0; if (!was) extra += 200 + 100 * q.ch; extra += 100 * [1, 2, 4].filter(b => m & b && !(was & b)).length; if (!was && q.ch === 8) { extra += 3000; news.push('Histoire terminée'); } } else prog.story.fails[q.ch] = (prog.story.fails[q.ch] || 0) + 1;
+  } else { const n = q.id === 'sauver' ? s.saved : s.at + 1, o = prog.best[q.id]; better = !o || n > o.n; prog.best[q.id] = { n: Math.max(n, o?.n || 0), score: Math.max(prog.last, o?.score || 0) }; if (win) extra += 500; if (better && o) news.push('Nouveau record'); }
+  s.gems = Math.round(s.gems + extra); prog.bank += s.gems; prog.rank[s.level] = +s.rank.value.toFixed(3); keep(); $('iniBox').hidden = true;
+  $('endT').textContent = win ? (q.id === 'histoire' ? 'Réussi' : 'Victoire') : 'Game over'; $('endP').textContent = win ? (q.id === 'histoire' ? `Chapitre ${q.ch + 1} : ${q.name}.` : 'Tous ceux que tu as sauvés te font signe.') : s.why === 'sauver' ? 'Trop de disparus.' : s.why === 'garder' ? 'La barrière a cédé.' : `${legOf(s)} : ton vaisseau est tombé.`;
+  const rows = [['Score', fmt(s.score)], ...(q.goal === 'sauver' ? [['Innocents sauvés', s.saved], ['Disparus', s.lost]] : q.goal === 'garder' ? [q.id === 'garder' ? ['Assauts repoussés', s.at] : ['Barrière', `${s.wall} / ${s.wallMax}`]] : []), ['Éclats gagnés', '+' + s.gems], ['Durée', mmss(dur)], ['Coups reçus', s.hits.length]];
+  $('endS').innerHTML = (q.id === 'histoire' && win ? starText(q).map((t, i) => `<dt>${t}</dt><dd><span class="stars"><i class="${m & 1 << i ? 'on' : ''}"></i></span></dd>`).join('') : '') + rows.map(([a, b]) => `<dt>${a}</dt><dd class="ar">${b}</dd>`).join(''); $('unl').textContent = news.length ? caps(news.join(', ')) + ' !' : '';
+  bilan(`${q.id === 'histoire' ? `histoire, chapitre ${q.ch + 1} (${q.name})` : q.name.toLowerCase()} : ${win ? 'réussi' : 'perdu ' + legOf(s).toLowerCase() + (s.why ? ', ' + (s.why === 'sauver' ? 'disparus' : 'barrière') : ', coque')}, ${SHIPS[s.ship].name}${q.goal === 'sauver' ? `, sauvés ${s.saved}, disparus ${s.lost}` : q.goal === 'garder' ? `, barrière ${s.wall}/${s.wallMax}` : ''}`);
+  const more = q.id === 'histoire' && win && q.ch < 8; $('again').textContent = more ? 'CHAPITRE SUIVANT' : 'REJOUER'; $('home').textContent = 'RETOUR'; snd.play(win ? 'win' : 'over'); snd.mode = 'menu';
+  if (q.id === 'histoire' && win) { const c = STORY[q.ch]; return talk(c.after, c.name, () => { if (q.ch < 8) return show('end'); $('finT').textContent = 'La pluie s’arrête. Sur le quai, Genzo lève les yeux vers une ombre familière, et Ryu s’envole pour la première fois.'; show('fin'); }); }
+  show('end');
+}
+function bilan(head) {
+  const s = sim, f = frames.slice().sort((a, b) => a - b), q = p => f.length ? f[Math.min(f.length - 1, Math.floor(f.length * p))] : 0, gap = s.hits.length ? s.t / s.hits.length : 0;
+  $('report').value = [`Vikotoryu, version ${VERSION}${s.daily ? ' (défi du ' + dayText(s.daily) + ')' : ''} : ${head}`, `Niveau ${s.level}, danger ${s.danger}${s.danger ? ' (' + Object.entries(s.pact).map(([k, v]) => k + v).join(' ') + ')' : ''}, allègement ${lite}, adaptatif ${s.adaptive ? 'oui' : 'non'}, vitesse ${opt.speed} %, rang final ${s.rank.value.toFixed(2)}, partie n° ${prog.runs}`, `Durée ${mmss(s.t)}, score ${fmt(s.score)}, dragons ${s.ultis}, frôlés ${s.grazes}, éclats ${s.gems}`, `Coups : ${s.hits.length}${gap ? ' (un toutes les ' + Math.round(gap) + ' s)' : ''} : ${s.hits.map(h => h.join('/')).join(' ')}`, `Cartes : ${Object.entries(s.up).map(([k, v]) => k + v).join(' ')}`, ...(faults.length ? [`Erreurs : ${faults.join(' | ')}`] : []), `Images : médiane ${q(0.5).toFixed(1)} ms, 95 % sous ${q(0.95).toFixed(1)} ms, pire ${q(1).toFixed(0)} ms, écran ${innerWidth}x${innerHeight} x${(+devicePixelRatio).toFixed(2)}`].join('\n');
+  $('report').hidden = true; $('copy').textContent = 'COPIER LE BILAN';
+}
+const afterEnd = () => { const q = sim?.q; if (!q) return hangar(); q.id === 'histoire' ? story() : quest(q.id); };
 function finish(win) {
+  if (sim.q) return closeMission(win); $('again').textContent = 'REJOUER'; $('home').textContent = 'HANGAR';
   const s = sim, dur = s.t; prog.last = Math.round(s.score); s.gems = Math.round(s.gems * s.bonus); prog.bank += s.gems; if (!s.daily) prog.rank[s.level] = +s.rank.value.toFixed(3);
   if (s.daily) { const o = prog.daily?.d === s.daily ? prog.daily : { d: s.daily, best: 0, n: 0, room: 0 }; o.n++; if (prog.last >= o.best) Object.assign(o, { best: prog.last, room: s.step7 + 1, win }); prog.daily = o; } else if (win && !s.from) { (prog.crown ??= {})[s.ship] = Math.max(prog.crown[s.ship] || 0, 1 + s.danger); while (prog.cells < CELLS.length && s.danger >= CELLS[prog.cells]) { prog.cells++; prog.bank += 1000 * prog.cells; news.push('Cellule ' + prog.cells + ' et ' + 1000 * prog.cells + ' éclats'); } }
   if (win && !s.daily && !prog.dMax) { prog.dMax = 1; news.push('Pacte du danger'); }
   win ? (prog.wins++, prog.fails = 0) : prog.fails++; checkpoint = null; store.set('run', null);
   place = prog.scores.findIndex(e => s.score > e[1]); if (place >= 0) { prog.scores.splice(place, 0, [prog.ini, prog.last, s.ship]); prog.scores.length = 6; } keep(); initials();
-  const f = frames.slice().sort((a, b) => a - b), q = p => f.length ? f[Math.min(f.length - 1, Math.floor(f.length * p))] : 0, gap = s.hits.length ? dur / s.hits.length : 0;
   $('endT').textContent = win ? 'Victoire' : 'Game over'; $('endP').textContent = win ? (s.daily ? 'Défi du jour réussi !' : s.from ? `${WORLDS[2].bossName} : arrêté.` : 'Les trois univers, d’une seule traite. Champion !') : `${WORLDS[s.world].name}, salle ${s.step7 + 1} sur 7.`;
   $('endS').innerHTML = [['Score', fmt(s.score)], ['Éclats gagnés', '+' + s.gems], ['Durée', mmss(dur)], ['Dragons libérés', s.ultis], ['Coups reçus', s.hits.length]].map(([a, b]) => `<dt>${a}</dt><dd class="ar">${b}</dd>`).join(''); $('unl').textContent = news.length ? caps(news.join(', ')) + ' !' : '';
-  $('report').value = [`Vikotoryu, version ${VERSION}${s.daily ? ' (défi du ' + dayText(s.daily) + ')' : ''} : ${win ? 'victoire' : 'défaite ' + WORLDS[s.world].id + ' salle ' + (s.step7 + 1)}, ${SHIPS[s.ship].name}, départ ${WORLDS[s.from].id}`, `Niveau ${s.level}, danger ${s.danger}${s.danger ? ' (' + Object.entries(s.pact).map(([k, v]) => k + v).join(' ') + ')' : ''}, allègement ${lite}, adaptatif ${s.adaptive ? 'oui' : 'non'}, vitesse ${opt.speed} %, rang final ${s.rank.value.toFixed(2)}, partie n° ${prog.runs}`, `Durée ${mmss(dur)}, score ${fmt(s.score)}, dragons ${s.ultis}, frôlés ${s.grazes}, éclats ${s.gems}`, `Coups : ${s.hits.length}${gap ? ' (un toutes les ' + Math.round(gap) + ' s)' : ''} : ${s.hits.map(h => h.join('/')).join(' ')}`, `Cartes : ${Object.entries(s.up).map(([k, v]) => k + v).join(' ')}`, ...(faults.length ? [`Erreurs : ${faults.join(' | ')}`] : []), `Images : médiane ${q(0.5).toFixed(1)} ms, 95 % sous ${q(0.95).toFixed(1)} ms, pire ${q(1).toFixed(0)} ms, écran ${innerWidth}x${innerHeight} x${(+devicePixelRatio).toFixed(2)}`].join('\n');
-  $('report').hidden = true; $('copy').textContent = 'COPIER LE BILAN'; snd.play(win ? 'win' : 'over'); snd.mode = 'menu';
+  bilan(`${win ? 'victoire' : 'défaite ' + WORLDS[s.world].id + ' salle ' + (s.step7 + 1)}, ${SHIPS[s.ship].name}, départ ${WORLDS[s.from].id}`);
+  snd.play(win ? 'win' : 'over'); snd.mode = 'menu';
   if (win && !s.daily) { $('finT').textContent = s.from ? 'La pluie s’arrête. L’express Tetsuja est à quai, et le soleil se lève enfin sur la ville.' : 'De l’espace à la ville, personne ne t’a arrêté. La pluie cesse, l’express Tetsuja est à quai, et le soleil se lève.'; show('fin'); } else show('end');
 }
 function initials() {
@@ -175,7 +227,9 @@ const copyText = async t => app ? app.copy(t) : navigator.clipboard.writeText(t)
 $('copy').onclick = async () => { const r = $('report'); try { await copyText(r.value); $('copy').textContent = 'BILAN COPIE'; } catch { r.hidden = false; r.focus(); r.select(); $('copy').textContent = 'TEXTE CI-DESSUS'; } };
 const tap = (id, f) => $(id).addEventListener('click', () => { snd.start(); snd.play('tap'); f(); });
 const coin = () => { credit++; snd.play('coin'); buzz(30); place = -1; hangar(); };
-tap('play', coin); tap('demo', coin); tap('resume', () => begin(checkpoint)); tap('again', () => { credit++; snd.play('coin'); sim?.daily ? begin(null, dailyOf(sim.daily)) : begin(); }); tap('openDaily', daily); tap('dyGo', () => { credit++; snd.play('coin'); begin(null, dailyOf(day())); }); tap('dyBack', home); tap('dyShare', share); tap('finGo', () => show('end')); tap('home', hangar); tap('quit', home); tap('cont', resume); $('pause').onclick = pause; tap('back', home); [...$('from').children].slice(0, 3).forEach((b, i) => { b.onclick = () => { prog.from = i; keep(); snd.play('tap'); scene.setSky([3, 9, 15][i]); bay(); }; }); tap('launch', launch); tap('danger', pact); tap('pcBack', hangar); tap('pcNone', () => { prog.pact = {}; keep(); clauses(); }); tap('tipX', () => { if (sim) { sim.guide = 0; sim.enemies = []; sim.foe.n = 0; sim.waveT = 1; lesson(); } }); tap('tuto', () => { prog.tuto = 1; keep(); $('tuto').textContent = 'PRETE POUR TA PROCHAINE PARTIE'; }); tap('openScores', () => { place = -1; scores(); }); tap('closeScores', home);
+tap('play', coin); tap('demo', coin); tap('resume', () => begin(checkpoint)); tap('again', () => { credit++; snd.play('coin'); const q = sim?.q; if (q) { if (q.id !== 'histoire') return begin(null, null, { mode: q.id }); const won = $('again').textContent !== 'REJOUER'; return won ? tell(q.ch + 1) : begin(null, null, { mode: 'histoire', ch: q.ch }); } sim?.daily ? begin(null, dailyOf(sim.daily)) : begin(); });
+tap('openStory', story); tap('openSave', () => quest('sauver')); tap('openHold', () => quest('garder')); tap('qBack', home); tap('stBack', home); tap('qGo', () => { credit++; snd.play('coin'); begin(null, null, { mode: mission }); }); $('tkSkip').addEventListener('click', e => { e.stopPropagation(); snd.play('tap'); endTalk(); }); $('talk').addEventListener('click', () => { snd.start(); snd.play('tap'); nextLine(); });
+ tap('openDaily', daily); tap('dyGo', () => { credit++; snd.play('coin'); begin(null, dailyOf(day())); }); tap('dyBack', home); tap('dyShare', share); tap('finGo', () => show('end')); tap('home', afterEnd); tap('quit', home); tap('cont', resume); $('pause').onclick = pause; tap('back', home); [...$('from').children].slice(0, 3).forEach((b, i) => { b.onclick = () => { prog.from = i; keep(); snd.play('tap'); scene.setSky([3, 9, 15][i]); bay(); }; }); tap('launch', launch); tap('danger', pact); tap('pcBack', hangar); tap('pcNone', () => { prog.pact = {}; keep(); clauses(); }); tap('tipX', () => { if (sim) { sim.guide = 0; sim.enemies = []; sim.foe.n = 0; sim.waveT = 1; lesson(); } }); tap('tuto', () => { prog.tuto = 1; keep(); $('tuto').textContent = 'PRETE POUR TA PROCHAINE PARTIE'; }); tap('openScores', () => { place = -1; scores(); }); tap('closeScores', home);
 const turn = k => { shown = (shown + k + ORDER.length) % ORDER.length; bay(); }; tap('prev', () => turn(-1)); tap('next', () => turn(1));
 let sx = null; $('hangar').addEventListener('pointerdown', e => { sx = e.clientX; }); $('hangar').addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 50) { snd.play('tap'); turn(e.clientX < sx ? 1 : -1); } sx = null; });
 tap('full', () => { const d = document; try { (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen({ navigationUI: 'hide' }))?.catch?.(() => { $('full').textContent = 'INDISPONIBLE'; }); } catch { $('full').textContent = 'INDISPONIBLE'; } });
@@ -194,12 +248,12 @@ tap('saveIn', async () => { let t = ''; try { t = app ? app.paste() : await navi
 $('saveT').addEventListener('input', () => { if (unpack($('saveT').value)) took(); });
 function back() {                                    // the Android back button; false lets the app close
   if (!$('recap').hidden) $('recap').hidden = true; else if (!$('set').hidden) $('set').hidden = true;
-  else if (screen === 'play') pause(); else if (screen === 'pause') resume(); else if (screen === 'fin') show('end'); else if (screen === 'pact') hangar(); else if (['hangar', 'scores', 'daily', 'end', 'demo'].includes(screen)) home(); else if (screen === 'title' || screen === 'load') return false;
+  else if (screen === 'play') pause(); else if (screen === 'pause') resume(); else if (screen === 'fin') show('end'); else if (screen === 'pact') hangar(); else if (screen === 'talk') endTalk(); else if (screen === 'end' && sim?.q) afterEnd(); else if (['hangar', 'scores', 'daily', 'end', 'demo', 'quest', 'story'].includes(screen)) home(); else if (screen === 'title' || screen === 'load') return false;
   return true;
 }
 if (app) $('full').hidden = true;
 // ---------- updates: the Android side does the work, this only tells the player ----------
-export const VERSION = 10;
+export const VERSION = 11;
 let fresh = null, looked = performance.now();
 // Android keeps the app alive in the background, so looking only at start-up is not enough: look again on every return
 function seek() { if (!app?.check || fresh || performance.now() - looked < 45000) return; looked = performance.now(); app.check(); }
@@ -231,6 +285,7 @@ function hud(force) {
   const fly = s.dragons.length ? Math.max(0, 1 - s.dragons[0].t / s.st.uTime) : 0, full = s.charge >= 1, part = full ? (s.st.uStock > 1 ? s.charge - 1 : 1) : s.charge, state = fly ? 'fly' : full ? 'ready' : 'load';
   set('arc', Math.floor((fly || part) * 12 + 1e-6), v => arc.style.strokeDasharray = v ? Array(v).fill('15.85 3').join(' ') + ' 0 999' : '0 999'); set('fill', full ? 100 : Math.floor(s.charge * 100), v => { $('ultF').style.clipPath = `inset(${100 - v}% 0 0 0)`; });
   set('ustate', state, v => { $('ult').classList.toggle('ready', v === 'ready'); $('ult').classList.toggle('fly', v === 'fly'); }); set('ulv', state === 'fly' ? '' : full ? 'PRET' : Math.floor(s.charge * 100) + '%', v => { $('ulv').textContent = v; }); set('ustock', full && s.st.uStock > 1 ? 'x' + Math.floor(s.charge) : '', v => { $('uls').textContent = v; $('uls').hidden = !v; });
+  set('goal', s.goal ? s.goal + [s.inn.reduce((a, o) => a + (o.st === 'tail'), 0), s.saved, s.lost, s.wall, s.at] : '', v => { const G = $('goal'); G.hidden = !v; if (v) G.innerHTML = s.goal === 'sauver' ? `A BORD <b>${s.inn.reduce((a, o) => a + (o.st === 'tail'), 0)}</b> SAUVES <b>${s.saved}</b><br>DISPARUS <b class="${s.lost > s.q.lim * 0.6 ? 'bad' : ''}">${s.lost}/${s.q.lim}</b>` : `BARRIERE <b class="${s.wall < s.wallMax * 0.35 ? 'bad' : ''}">${s.wall}/${s.wallMax}</b>${s.q.endless ? `<br>ASSAUT <b>${s.at + 1}</b>` : ''}`; });
   const duel = !s.boss && s.mini && s.miniHp > 0; set('boss', (!!s.boss || !!duel) && s.state === 'room', v => { $('bossbar').hidden = !v; }); if (duel) set('bhp', Math.round(s.miniHp * 200), v => { bossB.style.transform = `scaleX(${v / 200})`; }); if (s.boss) set('bhp', Math.max(0, Math.round(s.boss.hp / s.boss.max * 200)), v => { bossB.style.transform = `scaleX(${v / 200})`; });
 }
 function big(t, sub = '', alert) { const b = $('big'); b.className = ''; b.innerHTML = '<span class="mono"></span><span class="ar"></span>'; b.children[0].textContent = t; b.children[1].textContent = caps(sub); void b.offsetWidth; b.className = 'on' + (alert ? ' alert' : ''); }
@@ -247,15 +302,18 @@ function react() {
       case 'ulti': stop = 0.3; stopK = 0.25; snd.play('ulti', { fire: 1, ice: 1.5, bolt: 2, dark: 0.7 }[sim.st.kind]); break;
       case 'hurt': snd.play('hurt'); stop = 0.16; stopK = 0.06; buzz(90); break;
       case 'over': buzz([80, 40, 160]); stop = 0.9; stopK = 0.1; finale = 1.7; break;
+      case 'won': snd.play('won'); buzz([40, 40, 120]); finale = 1.5; break;
+      case 'fall': snd.play('fall'); buzz([80, 40, 160]); stop = 0.9; stopK = 0.15; finale = 1.8; break;
+      case 'breach': snd.play('breach'); buzz(e.d > 1 ? 70 : 25); break; case 'catch': snd.play('catch', e.n); buzz(12); break; case 'home': snd.play('home', e.n); break; case 'lost': snd.play('lost'); buzz(50); break;
       case 'bossDead': snd.play('bossDead'); snd.mode = 'calm'; finale = 3.4; buzz([60, 60, 60, 60, 200]); break;
       case 'phase': snd.play('phase'); stop = 0.45; stopK = 0.15; big('Phase ' + (sim.boss.phase + 1)); break;
-      case 'room': scene.setSky(sim.sky); if (screen === 'play') mark(); if (e.boss) { $('bossName').textContent = e.name.toUpperCase(); big('ALERTE', e.name, true); } else if (!sim.guide) big(e.name, `Salle ${sim.step7 + 1} sur 7` + (sim.danger ? ` - danger ${sim.danger}` : '')); break;
-      case 'world': snd.world = e.world; if (e.world) scene.flashOf(0.9, [0, 0xd8ffd0, 0xbfe0ff][e.world]); break;
+      case 'room': scene.setSky(sim.sky); if (screen === 'play') mark(); if (e.boss) { $('bossName').textContent = e.name.toUpperCase(); big('ALERTE', e.name, true); } else if (sim.q && !sim.guide) big({ sauver: 'Sauve-les', garder: 'Tiens bon' }[sim.goal] || e.name, legOf(sim) + (sim.goal ? ' - ' + e.name : '')); else if (!sim.guide) big(e.name, `Salle ${sim.step7 + 1} sur 7` + (sim.danger ? ` - danger ${sim.danger}` : '')); break;
+      case 'world': snd.world = e.world; if (e.world && !e.quiet) scene.flashOf(0.9, [0, 0xd8ffd0, 0xbfe0ff][e.world]); break;
       case 'mini': big('Duel', e.name, true); $('bossName').textContent = e.name.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); snd.play('warn'); break;
       case 'bossWarn': snd.play('warn'); break;
       case 'voice': snd.voice(e.k, e.a); break; case 'land': snd.voice('toad', 'land'); buzz(35); break; case 'charge': if (!e.mute) snd.play('charge'); break;
       case 'ready': snd.play('ready'); buzz(25); if (!prog.taught) { prog.taught = 1; keep(); big('Dragon', touch ? 'Touche son bouton ou pose un second doigt' : 'Appuie sur Espace'); } break;
-      case 'clear': snd.play('clear'); big('Bravo', sim.roomHits ? 'Salle nettoyée' : 'Sans une égratignure'); break;
+      case 'clear': snd.play('clear'); big('Bravo', sim.goal === 'sauver' ? 'Tout le monde à bord' : sim.goal === 'garder' ? 'La barrière tient' : sim.roomHits ? 'Salle nettoyée' : 'Sans une égratignure'); break;
       case 'choice': choice(); break; case 'route': route(); break;
       default: snd.play(e.t);
     }
@@ -274,7 +332,8 @@ function frame(ms) {
   if (screen === 'title') return scene.title(dt);
   if (screen === 'fin') return scene.dawn(dt, sim.st.kind);
   if (screen === 'end' && scene.skyI === -2) return scene.dawn(dt, sim.st.kind);
-  if (screen === 'hangar' || screen === 'scores' || screen === 'daily' || screen === 'pact' || !sim) return scene.still(dt);
+  if (screen === 'talk') { typing(dt); return scene.still(dt); }
+  if (screen === 'quest' || screen === 'story' || screen === 'hangar' || screen === 'scores' || screen === 'daily' || screen === 'pact' || !sim) return scene.still(dt);
   if (screen === 'pause' || screen === 'choice' || screen === 'route') return scene.draw(sim, 1, 0, 0);
   if (screen === 'end') return scene.draw(sim, 1, dt * 0.4, 0.5);
   const s = sim; stop -= dt; warp = Math.max(0, warp - dt);
@@ -284,7 +343,7 @@ function frame(ms) {
   const a = clock(dt * 1000 * k, st => { if (pilot) pilot.step(); s.step(st); }); react(); if (screen !== 'play' && screen !== 'demo') return scene.draw(s, 1, 0, 0);
   if (pilot) { if (idle > 24 || s.state !== 'room') return scores(); snd.mode = 'menu'; } else if (s.state === 'room') { gauge(ms); if (s.guide === 2) $('tipN').textContent = `INITIATION 2/3 : ${Math.min(3, s.grazes - s.seenG)} SUR 3`; frames.push(ms); if (frames.length > 90000) frames.splice(0, 30000); snd.mode = s.boss || (s.mini && s.miniHp > 0) ? 'boss' : s.rank.value > 0.45 || s.wave >= s.waves.length - 1 ? 'high' : 'play'; }
   scene.draw(s, a, dt * k, warp > 0 ? 1 + warp * 5 : 1); hud();
-  if (finale > 0) { finale -= dt; if (finale <= 0) { if (s.state === 'dying' && s.room < FINAL && !s.daily) { scene.reset(); s.nextWorld(); react(); return; } return finish(s.state === 'dying'); } }
+  if (finale > 0) { finale -= dt; if (finale <= 0) { if (s.state === 'dying' && s.room < FINAL && !s.daily && !s.q) { scene.reset(); s.nextWorld(); react(); return; } return finish(s.state === 'dying'); } }
   if (opt.showPerf && (frameT += dt) > 0.5) { frameT = 0; const l = frames.slice(-120).sort((x, y) => x - y); if (l.length) $('perf').textContent = `${Math.round(1000 / l[l.length >> 1])} im/s, pire ${l[l.length - 1].toFixed(0)} ms, rang ${s.rank.value.toFixed(2)}, ${s.foe.n} tirs`; }
 }
 
@@ -295,4 +354,4 @@ if (!P) $('loadT').textContent = 'LE JEU N’A PAS PU SE CHARGER. RECHARGE LA PA
 else new P.Game({ type: P.AUTO, parent: 'game', width: Math.round(W * res), height: Math.round(H * res), backgroundColor: '#0a0610', banner: false, pixelArt: true, roundPixels: false, powerPreference: 'high-performance', scale: { mode: P.Scale.NONE }, input: false, audio: { noAudio: true }, scene: makeScene(P, host) });
 window.claude?.hot?.snapshot?.(() => ({ run: checkpoint })); window.claude?.hot?.ready?.(d => { if (!checkpoint && d?.run) { checkpoint = d.run; if (screen === 'title') home(); } });
 export { sim as _sim, begin as _begin };
-window.__viko = { hangar, demo, scores, prog, bay, set shown(v) { shown = v; }, get sim() { return sim; }, get screen() { return screen; }, finish, get frames() { return frames; }, faults, recap, home, daily, dailyOf, get scene() { return scene; }, get lite() { return lite; }, setLite, begin, back, pack, unpack, update };
+window.__viko = { hangar, demo, scores, prog, bay, set shown(v) { shown = v; }, get sim() { return sim; }, get screen() { return screen; }, finish, get frames() { return frames; }, faults, recap, home, daily, dailyOf, quest, story, tell, talk, nextLine, get chat() { return chat; }, get scene() { return scene; }, get lite() { return lite; }, setLite, begin, back, pack, unpack, update };

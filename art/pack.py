@@ -1,6 +1,6 @@
 import sys,json; sys.path.insert(0,'.')
-from kit import *; import sprites,dragons,sky,os,fauna,jungle,metro,city,duel,pact
-S={**sprites.S,**dragons.D,**{k:v for k,v in fauna.F.items() if k not in('wasp0','wasp1')},**metro.M,**duel.U,**pact.U}
+from kit import *; import sprites,dragons,sky,os,fauna,jungle,metro,city,duel,pact,modes
+S={**sprites.S,**dragons.D,**{k:v for k,v in fauna.F.items() if k not in('wasp0','wasp1')},**metro.M,**duel.U,**pact.U,**modes.M}
 from sprites import tiny
 for n,(a,b,c) in {'kabuto':('#8a5a1c','#ffd24a','#fff3ae'),'kumo':('#1f4b96','#66bdf0','#ffffff')}.items(): S['shot_'+n]=tiny(['..aa..','.abba.','abccba','abccba','.abba.','..aa..'],{'a':a,'b':b,'c':c})
 S['shot_hebi']=tiny(['.a.','aba','bcb','bcb','aba','.a.'],{'a':'#437f16','b':'#b6ec48','c':'#ffffff'})
@@ -67,3 +67,6 @@ I.append(('luck',ic(lambda s:[s.D(7.5,7.5,5.4,'lime',base=2.7),s.D(16.5,7.5,5.4,
 sh=Image.new('RGBA',(24*len(I),24)); [sh.paste(im,(24*i,0)) for i,(n,im) in enumerate(I)]; sh.save(OUT+'/icons.png'); print([n for n,_ in I])
 for k in dragons.KIND: im=dragons.head(k); im.crop(im.getbbox()).save(f'{OUT}/head_{k}.png'); print(k,im.crop(im.getbbox()).size)
 S['gem_0'].save(OUT+'/gem.png')
+
+for k,f in modes.PORT.items(): f().save(f'{OUT}/port_{k}.png')
+for k in('egg','inno0_1','inno1_1','inno2_1','rapt_0'): modes.M[k].save(f'{OUT}/{k}.png')

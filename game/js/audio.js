@@ -99,6 +99,16 @@ export class Audio {
       case 'coin': T('square', 988, 988, t, 0.08, 0.16, S); T('square', 1319, 1319, t + 0.08, 0.5, 0.16, S); break;
       case 'implode': H(t, 0.7, 0.9, S, 'lowpass', 900, 50); T('sine', 90, 24, t, 0.9, 0.8, S); break;
       case 'ulti': H(t, 1.5, 0.8, S, 'bandpass', 300, 3800, 0.8); T('sawtooth', 70 * (o || 1), 260 * (o || 1), t, 1.1, 0.5, S, { cut: 500, cut1: 3200, q: 9 }); T('sawtooth', 71.5 * (o || 1), 254 * (o || 1), t, 1.1, 0.4, S, { cut: 400, cut1: 2600, q: 9 }); T('sine', 120, 32, t, 0.8, 0.8, S); this.dip(0.5); break;
+      case 'catch': T('triangle', N(76 + Math.min(12, (o || 1) * 2)), N(81 + Math.min(12, (o || 1) * 2)), t, 0.14, 0.24, S); T('sine', N(88), N(93), t + 0.05, 0.1, 0.1, S); break;
+      case 'home': T('square', N(72 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][(o || 0) % 11]), N(72 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][(o || 0) % 11]), t, 0.14, 0.13, S, { cut: 3600 }); break;
+      case 'grab': for (const d of [0, 0.11]) T('square', 880, 620, t + d, 0.08, 0.13, S, { cut: 2400 }); break;
+      case 'drop': T('triangle', 900, 420, t, 0.18, 0.16, S); break;
+      case 'lost': [67, 63, 58].forEach((m, i) => T('sawtooth', N(m), N(m - 0.6), t + i * 0.12, 0.22, 0.2, S, { cut: 1300 })); break;
+      case 'breach': T('sine', 130, 40, t, 0.24, 0.42, S); H(t, 0.18, 0.3, S, 'bandpass', 900, 260, 1.4); break;
+      case 'fall': T('sawtooth', 320, 36, t, 1.5, 0.4, S, { cut: 1500, cut1: 100, q: 6 }); H(t, 1.1, 0.4, S, 'lowpass', 900, 70); this.dip(0.8); break;
+      case 'won': [72, 76, 79, 84, 88].forEach((m, i) => T('square', N(m), N(m), t + i * 0.09, 0.3, 0.12, S, { cut: 3800 })); break;
+      case 'talk': T('square', ({ viko: 520, genzo: 190, hana: 640, kuroda: 105, ryu: 880 }[o] || 400) * r, ({ viko: 500, genzo: 180, hana: 660, kuroda: 98, ryu: 1100 }[o] || 400) * r, t, 0.035, 0.05, S, { cut: 1500 }); break;
+      case 'hatch': for (let i = 0; i < 5; i++) H(t + i * i * 0.05, 0.05, 0.3, S, 'bandpass', 2600, 1200, 3); [76, 81, 85, 88, 93].forEach((m, i) => T('triangle', N(m), N(m), t + 1.3 + i * 0.1, 0.6, 0.16, S)); break;
       case 'heal': [72, 76, 79].forEach((m, i) => T('triangle', N(m), N(m), t + i * 0.06, 0.25, 0.2, S)); break;
       case 'clear': [69, 72, 76, 81].forEach((m, i) => T('square', N(m), N(m), t + i * 0.09, 0.3, 0.09, S, { cut: 2600 })); break;
       case 'warn': for (const k of [0, 0.55, 1.1, 1.65]) { T('square', 392, 392, t + k, 0.24, 0.16, S, { cut: 1400 }); T('square', 277, 277, t + k + 0.25, 0.24, 0.16, S, { cut: 1400 }); } break;
