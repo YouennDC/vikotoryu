@@ -1,5 +1,5 @@
 // live.js: a line between two phones. Small encrypted notes go through free public MQTT relays, several at once: any one they share is enough.
-const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const RELAYS = ['wss://mqtt.eclipseprojects.io/mqtt', 'wss://test.mosquitto.org/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];      // the first two use the ordinary web port, for networks that filter the others
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', enc = new TextEncoder(), dec = new TextDecoder();
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => LETTERS[b % 24]).join('');
 export const readCode = t => { const s = String(t ?? '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(), m = /CODE ([A-Z]{5})\b/.exec(s); return m ? m[1] : /^[A-Z ]{5,9}$/.test(s) && s.replace(/ /g, '').length === 5 ? s.replace(/ /g, '') : ''; };
@@ -40,6 +40,7 @@ export class Link {                                  // on(message) for each not
     this.key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']); this.topic = 'vikotoryu/' + Array.from(bits.slice(32, 44), b => b.toString(16).padStart(2, '0')).join('');
     if (this.dead) return; let urls = RELAYS; try { urls = JSON.parse(localStorage.getItem('viko.relays')) || RELAYS; } catch { } this.relays = urls.map(u => new Relay(u, this.topic, a => a ? this.read(a) : onLine?.()));
   }
+  get which() { return this.relays.map(r => r.up ? 1 : 0).join(''); }
   get up() { return this.relays.filter(r => r.up).length; }
   async read(a) {
     try { const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, this.key, a.slice(12)))); if (this.dead || typeof o?.i !== 'string' || o.i === this.id || !(o.q > (this.seen[o.i] || 0))) return; this.seen[o.i] = o.q; this.on(o); } catch { }      // not ours, or already heard through another relay
