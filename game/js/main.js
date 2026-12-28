@@ -209,13 +209,13 @@ async function send(t, btn, box) {
 const fresh1 = o => begin(null, null, null, { seed: 1 + Math.floor(Math.random() * 1e9), v: VERSION, split: [], ...o });
 // ---------- 1 vs 1, live: a room, two seats, one countdown ----------
 let duel = null;                                     // { link, host, code, m: the match on the table, me, foe: last note heard, heard: when, ... }
-const NAMEOF = n => clean(n) || 'L’autre', now = () => performance.now(), alone = () => !duel?.foe || now() - duel.heard > 9000;
+const NAMEOF = n => clean(n) || 'L’autre', now = () => performance.now(), quiet = () => now() - duel.heard > (duel.link.slow ? 21000 : 9000), alone = () => !duel?.foe || quiet();
 function duo(msg) {
   leave(); sim = pilot = null; snd.quiet = false; snd.mode = 'menu'; scene.reset(); scene.setSky(4); show('duo'); $('duName').value = prog.nick; $('duMsg').hidden = !msg; $('duMsg').textContent = msg || ''; const L = prog.vs.filter(m => m.b);
   $('duList').innerHTML = L.length ? L.slice(0, 20).map((m, i) => { const w = winner(m); return `<button class="match" data-i="${i}"><b class="ar"><i class="${w === 'a' ? 'w' : ''}">${caps(m.a.n)}<br>${fmt(m.a.score)}</i><i>VS</i><i class="${w === 'b' ? 'w' : ''}">${caps(m.b.n)}<br>${fmt(m.b.score)}</i></b><span>${SHIPS[m.ship].name}, ${worldOf(m.world)}, ${m.level}</span></button>`; }).join('') : '<p style="text-align:center;margin-top:14px">L’un crée un salon et donne le code. L’autre le rejoint. Vous appuyez tous les deux sur « Prêt », et c’est parti\u00a0!</p>';
   for (const b of $('duList').querySelectorAll('.match')) b.onclick = () => { snd.play('tap'); result(L[+b.dataset.i]); };
 }
-function leave() { if (!duel) return; const d = duel; duel = null; clearInterval(d.timer); clearInterval(d.clock); d.link.send({ ...note(d), p: 'left' }); d.link.close(); }
+function leave() { if (!duel) return; const d = duel; duel = null; clearInterval(d.timer); clearInterval(d.clock); d.link.send({ ...note(d), p: 'left' }, 'left'); d.link.close(); }
 const newMatch = () => ({ seed: 1 + Math.floor(Math.random() * 1e9), ship: prog.ship, world: gate(vsW) ? vsW : 0, level: vsL ??= opt.level });
 function enter(host, code) {
   const n = clean(prog.nick); leave(); const d = duel = { host, code, n, m: host ? newMatch() : null, ready: 0, p: 'room', foe: null, heard: 0, born: now(), msg: '' };
@@ -225,10 +225,10 @@ function note(d) {                                   // everything the other pho
   const s = sim?.vs?.live ? sim : null, o = { h: d.host ? 1 : 0, n: d.n, v: VERSION, p: d.p, r: d.ready, to: d.foe?.i || '' }; if (d.host) o.m = d.m; if (d.p === 'count') o.g = Math.max(0, Math.round(d.at - now()));
   if (d.p === 'play' && s) Object.assign(o, { s: Math.round(s.score), l: s.step7 + 1, hp: Math.max(0, s.hp), mx: s.maxHp, u: s.dragons.length ? 1 : 0 }); if (d.p === 'done') o.s = d.res.score; if (d.last) o.last = d.last; return o;
 }
-const tell1 = () => duel?.link.send(note(duel));
+const tell1 = () => { const d = duel; if (!d) return; const o = note(d); d.link.send(o, [o.p, o.r, o.m?.seed, o.to, o.hp, d.link.up > 0].join(), !d.host); };
 const okMatch = m => m && Number.isInteger(m.seed) && m.seed > 0 && m.seed <= 1e9 + 1 && SHIPS[m.ship] && [0, 1, 2].includes(m.world) && LV.includes(m.level) ? { seed: m.seed, ship: m.ship, world: m.world, level: m.level } : null;
 function hear(o) {
-  const d = duel; if (!!o.h === d.host) return; if (d.foe && d.foe.i !== o.i) { if (now() - d.heard < 9000 || d.p === 'play') return; d.foe = null; }      // the seat is taken
+  const d = duel; if (!!o.h === d.host) return; if (d.foe && d.foe.i !== o.i) { if (!quiet() || d.p === 'play') return; d.foe = null; }      // the seat is taken
   if (o.to && o.to !== d.link.id) { if (!d.host && !d.foe) { d.msg = 'Ce salon est complet.'; room(); } return; }
   const num = (v, max) => Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0, was = d.foe, f = { i: o.i, n: NAMEOF(o.n), v: num(o.v, 9999), p: String(o.p), r: num(o.r, 2e9), s: num(o.s, 1e8), l: num(o.l, 7), hp: num(o.hp, 30), mx: num(o.mx, 30), u: !!o.u, res: null, seed: 0 };
   if (o.p === 'left') { if (was) { d.gone = f.n; if (was.res || was.p !== 'play') d.foe = was.res ? was : null; else { was.p = 'left'; } if (screen === 'room') { d.ready = 0; d.msg = f.n + ' a quitté le salon.'; snd.play('drop'); if (!d.host) { d.m = null; } room(); } else if (screen === 'count') stopCount(f.n + ' a quitté le salon.'); else if (screen === 'vsEnd') wait1(); } return; }
@@ -246,7 +246,7 @@ function room(first) {
   if (first) { $('roCode').textContent = d.code; $('roCode').hidden = $('roSend').hidden = !d.host; $('roOut').hidden = true; $('roSend').textContent = 'ENVOYER LE CODE'; $('roHost').hidden = !d.host; $('roGuest').hidden = d.host; delete seen.room; if (d.host) { pickShip(); hostBar(); } }
   const old = f && f.v !== VERSION, state = d.msg || (!up ? (now() - d.born > 12000 ? 'Pas de connexion. Vérifie ton réseau.' : 'Connexion...') : !f ? (d.host ? 'En attente de ton adversaire...' : now() - d.born > 14000 ? 'Personne ici. Vérifie le code, et que l’autre a bien son salon ouvert.' : 'Recherche du salon...') : old ? 'Vos deux applis n’ont pas la même version. Mettez-les à jour.' : f.p === 'done' ? f.n + ' regarde le résultat...' : !m ? 'Préparation...' : d.ready === m.seed ? 'En attente de ' + f.n + '...' : f.r === m.seed ? f.n + ' est prêt. Et toi ?' : 'Appuyez tous les deux sur « Prêt ».');
   const key = [state, d.n, f?.n, f?.r, d.ready, m?.seed, m?.ship, d.link.which].join('|'); if (seen.room === key) return; seen.room = key; if (d.msg) { clearTimeout(d.mt); d.mt = setTimeout(() => { if (duel === d) { d.msg = ''; room(); } }, 4000); }
-  $('roLead').textContent = d.host ? 'Donne ce code à ton adversaire.' : 'Salon ' + d.code; $('roState').textContent = caps(state); $('roLine').textContent = `Liaison : ${up} relais sur ${d.link.relays.length || 5}` + (up ? ' (' + d.link.which + ')' : ''); const seat = (n, r) => `<div class="${n ? r ? 'ok' : 'in' : ''}"><b>${n || '...'}</b><span class="ar">${n ? r ? 'PRET !' : 'PAS ENCORE PRET' : 'PLACE LIBRE'}</span></div>`, mine = m && d.ready === m.seed;
+  $('roLead').textContent = d.host ? 'Donne ce code à ton adversaire.' : 'Salon ' + d.code; $('roState').textContent = caps(state); $('roLine').textContent = `Liaison : ${up} relais sur ${d.link.relays.length || 6}` + (up ? ' (' + d.link.which + ')' : ''); const seat = (n, r) => `<div class="${n ? r ? 'ok' : 'in' : ''}"><b>${n || '...'}</b><span class="ar">${n ? r ? 'PRET !' : 'PAS ENCORE PRET' : 'PLACE LIBRE'}</span></div>`, mine = m && d.ready === m.seed;
   $('roSeats').innerHTML = seat(d.n, mine) + seat(f?.n, m && f?.r === m.seed); if (!d.host) $('roGuest').innerHTML = m ? `<i></i><img src="img/${m.ship}.png" alt=""><p><b class="ar">${caps(SHIPS[m.ship].name)}</b><span>${WORLDS[m.world].name}, ${m.level}</span></p><i></i>` : ''; $('roGuest').hidden = d.host || !m;
   $('roReady').disabled = !f || !m || old; $('roReady').textContent = mine ? 'ANNULER' : 'JE SUIS PRET'; $('roReady').classList.toggle('on', !!mine);
 }
@@ -261,7 +261,7 @@ function count(ms) {                                 // both phones count down t
 function stopCount(msg) { const d = duel; clearInterval(d.clock); d.p = 'room'; d.ready = 0; d.msg = msg; if (!d.host) d.m = d.next || d.m; show('room'); room(true); }
 function flashGoal() { const G = $('goal'); G.classList.remove('hot'); void G.offsetWidth; G.classList.add('hot'); }
 function foeBar(s) {                                 // the other pilot, live, in the corner of the screen
-  const d = duel, f = d?.foe; if (!f) { set('goal', '', () => { $('goal').hidden = true; }); return; } const cut = f.p !== 'done' && (f.p === 'left' || now() - d.heard > 9000), me = Math.round(s.score), ahead = me > f.s;
+  const d = duel, f = d?.foe; if (!f) { set('goal', '', () => { $('goal').hidden = true; }); return; } const cut = f.p !== 'done' && (f.p === 'left' || quiet()), me = Math.round(s.score), ahead = me > f.s;
   set('goal', [f.s, f.l, f.hp, f.p, cut, ahead].join(), () => { const G = $('goal'); G.hidden = false; G.innerHTML = `${caps(f.n)} <b class="${ahead ? '' : 'bad'}">${fmt(f.s)}</b><br>${f.p === 'done' ? (f.res?.win ? 'BOSS VAINCU' : 'TERMINE') : f.p === 'left' ? 'A QUITTE' : cut ? 'COUPURE...' : f.p === 'play' ? `SALLE ${f.l} - COQUE ${f.hp}` : ''}`; });
   const side = ahead ? 1 : -1; if (s.state === 'room' && s.t > 20 && d.side && side !== d.side && now() - (d.swap || -1e9) > 12000) { d.swap = now(); if (ahead) { snd.play('ready'); big('Devant !', 'Tu dépasses ' + f.n); } else { snd.play('drop'); big('Attention', f.n + ' te dépasse'); } } d.side = side;
 }
@@ -270,7 +270,7 @@ function closeLive(win) {
   bilan(`1 vs 1 en direct, ${r.n} ${r.score}${d?.foe ? ` contre ${d.foe.n} ${d.foe.s}` : ''} : ${win ? 'victoire' : 'arrêt'} ${WORLDS[s.world].id} salle ${r.room}, ${SHIPS[s.ship].name}`); if (!d) return duo(); d.res = r; d.last = { seed: V.seed, res: r }; d.p = 'done'; d.ready = 0; d.end = now(); d.over = { seed: V.seed, ship: V.ship, world: V.world, level: V.level, v: VERSION, [d.host ? 'a' : 'b']: r }; sim = null; tell1(); show('vsEnd'); snd.play(win ? 'win' : 'over'); wait1(true);
 }
 function wait1(first) {                              // my match is over: watch the other one finish, then the same verdict on both phones
-  const d = duel, o = d?.over; if (!o || o.shown) return; const f = d.foe, side = d.host ? 'b' : 'a', lost = !f || f.p === 'left' || now() - d.heard > 25000;
+  const d = duel, o = d?.over; if (!o || o.shown) return; const f = d.foe, side = d.host ? 'b' : 'a', lost = !f || f.p === 'left' || now() - d.heard > 32000;
   if (f?.res || (lost && now() - d.end > 1500)) { const last = f?.res || (f ? { n: f.n, score: f.s, room: Math.max(1, f.l), win: false, hits: 0, t: 0, split: [] } : null); if (!last) { o.shown = 1; return duo('Ton adversaire est parti avant le début.'); } o[side] = last; o.shown = 1; const m = o.a.score && o.b.score ? merge(prog.vs, { seed: o.seed, ship: o.ship, world: o.world, level: o.level, v: o.v, a: o.a, b: o.b, live: 1 }) : { ...o, live: 1 }; keep(); d.fin = 1; result(m, d.host ? 'a' : 'b'); if (!f?.res) $('veP').textContent = `${last.n} a quitté : son dernier score connu compte.`; return; }
   if (first) { $('veT').textContent = 'Terminé'; $('veRooms').innerHTML = ''; $('veTally').textContent = ''; $('veIn').hidden = true; $('veCopy').hidden = false; $('veCopy').textContent = 'COPIER LE BILAN'; $('veSend').hidden = true; $('veHere').hidden = true; delete seen.wait; }
   const me = d.res; set('wait', [f.s, f.l, f.hp, f.p].join(), () => { $('veP').textContent = `${f.n} joue encore${f.s > me.score ? ', et il est passé devant...' : ` : il lui manque ${N(me.score - f.s)} points.`}`; const box = (n, sc, sub, w) => `<div class="${w ? 'w' : ''}"><b>${n}</b><u class="ar">${fmt(sc)}</u><span>${sub}</span></div>`; $('veDuel').innerHTML = box(me.n, me.score, 'Terminé', me.score >= f.s) + box(f.n, f.s, `Salle ${f.l} sur 7<br>Coque ${f.hp} sur ${f.mx}`, f.s > me.score); });

@@ -1,5 +1,5 @@
 // live.js: a line between two phones. Small encrypted notes go through free public MQTT relays, several at once: any one they share is enough.
-const RELAYS = ['wss://mqtt.eclipseprojects.io/mqtt', 'wss://test.mosquitto.org/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];      // the first two use the ordinary web port, for networks that filter the others
+const RELAYS = ['wss://mqtt.eclipseprojects.io/mqtt', 'wss://test.mosquitto.org/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'https://ntfy.sh'];      // the first two use the ordinary web port, for networks that filter the others
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', enc = new TextEncoder(), dec = new TextDecoder();
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => LETTERS[b % 24]).join('');
 export const readCode = t => { const s = String(t ?? '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(), m = /CODE ([A-Z]{5})\b/.exec(s); return m ? m[1] : /^[A-Z ]{5,9}$/.test(s) && s.replace(/ /g, '').length === 5 ? s.replace(/ /g, '') : ''; };
@@ -30,6 +30,17 @@ class Relay {                                        // the few words of MQTT 3.
   kick() { if (!this.dead && (!this.w || this.w.readyState > 1)) { clearTimeout(this.t); this.wait = 800; this.open(); } }
   close() { this.dead = true; clearTimeout(this.t); clearInterval(this.ping); this.up = false; try { this.put(new Uint8Array([0xE0, 0])); this.w?.close(); } catch { } }
 }
+class Post {                                         // plain web requests, for networks where the lines above are shut. Slow and rationed: used only when nothing else carries the talk.
+  constructor(url, topic, on) { Object.assign(this, { url: url + '/' + topic.replace('/', '-'), on, up: false, dead: false, slow: true, wait: 1500 }); this.open(); }
+  open() {
+    if (this.dead || !globalThis.EventSource) return; this.es?.close(); const e = this.es = new EventSource(this.url + '/sse');
+    e.addEventListener('open', () => { this.up = true; this.wait = 1500; this.on(null); }); e.onmessage = m => { try { const t = JSON.parse(m.data).message; if (t) this.on(Uint8Array.from(atob(t), c => c.charCodeAt(0))); } catch { } };
+    e.onerror = () => { if (e.readyState !== 2 || this.es !== e) return; this.up = false; this.on(null); clearTimeout(this.t); this.t = setTimeout(() => this.open(), this.wait); this.wait = Math.min(20000, this.wait * 2); };
+  }
+  put(a) { fetch(this.url + '?cache=no&firebase=no', { method: 'POST', body: btoa(String.fromCharCode(...a)) }).catch(() => { }); }
+  kick() { if (!this.dead && this.es?.readyState === 2) this.open(); }
+  close() { this.dead = true; clearTimeout(this.t); this.up = false; this.es?.close(); }
+}
 export class Link {                                  // on(message) for each note from the other side, onLine() when relays come and go
   constructor(code, on, onLine) {
     this.on = on; this.id = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join(''); this.q = 0; this.seen = {}; this.relays = [];
@@ -38,16 +49,17 @@ export class Link {                                  // on(message) for each not
   async open(code, onLine) {                         // the code gives both the meeting place and the key: relays see neither names nor scores
     const base = await crypto.subtle.importKey('raw', enc.encode('vikotoryu ' + code), 'PBKDF2', false, ['deriveBits']), bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('viko et ryu'), iterations: 120000 }, base, 512));
     this.key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']); this.topic = 'vikotoryu/' + Array.from(bits.slice(32, 44), b => b.toString(16).padStart(2, '0')).join('');
-    if (this.dead) return; let urls = RELAYS; try { urls = JSON.parse(localStorage.getItem('viko.relays')) || RELAYS; } catch { } this.relays = urls.map(u => new Relay(u, this.topic, a => a ? this.read(a) : onLine?.()));
+    if (this.dead) return; let urls = RELAYS; try { urls = JSON.parse(localStorage.getItem('viko.relays')) || RELAYS; } catch { } this.relays = urls.map(u => new (u.startsWith('ws') ? Relay : Post)(u, this.topic, a => a ? this.read(a, !u.startsWith('ws')) : onLine?.()));
   }
   get which() { return this.relays.map(r => r.up ? 1 : 0).join(''); }
   get up() { return this.relays.filter(r => r.up).length; }
-  async read(a) {
-    try { const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, this.key, a.slice(12)))); if (this.dead || typeof o?.i !== 'string' || o.i === this.id || !(o.q > (this.seen[o.i] || 0))) return; this.seen[o.i] = o.q; this.on(o); } catch { }      // not ours, or already heard through another relay
+  async read(a, slow) {
+    try { const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, this.key, a.slice(12)))); if (this.dead || typeof o?.i !== 'string' || o.i === this.id || !(o.q > (this.seen[o.i] || 0))) return; this.seen[o.i] = o.q; this.slow = !!slow; if (!slow) this.fast = Date.now(); this.met = true; this.on(o); } catch { }      // not ours, or already heard through another relay
   }
-  async send(o) {
+  async send(o, key = '', eager = true) {              // key: what matters in this note; the slow road carries it only when that changed, or now and then
     if (!this.key || this.dead) return; this.q++; const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(JSON.stringify({ ...o, i: this.id, q: this.q }))));
-    const a = new Uint8Array(12 + c.length); a.set(iv); a.set(c, 12); const pk = packet(0x30, [...str(this.topic), ...a]); for (const r of this.relays) if (r.up) r.put(pk);
+    const a = new Uint8Array(12 + c.length); a.set(iv); a.set(c, 12); const pk = packet(0x30, [...str(this.topic), ...a]); for (const r of this.relays) if (r.up && !r.slow) r.put(pk);
+    const t = Date.now(); if (t - (this.fast || 0) > 5000 && (eager || this.met) && (key !== this.key1 || t - this.last1 > 8000)) { this.key1 = key; this.last1 = t; for (const r of this.relays) if (r.up && r.slow) r.put(a); }
   }
   kick() { for (const r of this.relays) r.kick(); }
   close() { this.dead = true; setTimeout(() => { for (const r of this.relays) r.close(); }, 250); }
