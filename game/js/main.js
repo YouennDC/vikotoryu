@@ -34,6 +34,7 @@ const gate = w => !w || (w === 1 ? prog.feats.boss : prog.feats.reach2 || prog.f
 function layout() {
   const vw = innerWidth, vh = innerHeight; let w = vw, h = vh;
   if (h / w < 1.6) w = h / 1.75; if (h / w > 2.28) h = w * 2.28;
+  if (w === vw) w += 1; if (h === vh) h += 1;           // screens a fraction of a pixel wider than they say: leave no gap at the edge
   stage.style.width = w + 'px'; stage.style.height = h + 'px'; H = Math.round(W * h / w);
   const dpr = Math.min(devicePixelRatio || 1, 3) * w / W; res = Math.max(2, Math.min(lite > 1 ? 2 : 4, Math.round(dpr * PX))) / PX;      // a whole number of screen dots per drawn pixel
  
@@ -188,7 +189,7 @@ function back() {                                    // the Android back button;
 }
 if (app) $('full').hidden = true;
 // ---------- updates: the Android side does the work, this only tells the player ----------
-export const VERSION = 6;
+export const VERSION = 7;
 let fresh = null;
 function update(state, v, notes) {                   // 'ready': files are on the phone; 'shell': the app itself must be replaced; 'same', 'offline'
   const t = { ready: `VERSION ${v} PRETE !`, shell: 'NOUVELLE APPLI A INSTALLER' }[state]; if (t) fresh = state;

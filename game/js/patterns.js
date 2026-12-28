@@ -8,7 +8,7 @@ export function tune(base, rank) {                  // rank 0..1 changes ONLY th
     ...base,
     n: Math.max(1, Math.round(base.n * lerp(0.65, 1.35, rank))),
     speed: base.speed * lerp(0.7, 1.3, rank),
-    every: base.every * lerp(1.35, 0.75, rank),
+    every: Math.max(base.least || 0, base.every * lerp(1.35, 0.75, rank)),
   };
 }
 
@@ -62,9 +62,12 @@ export const patterns = {
     base: { n: 7, speed: 62, every: 0.6, count: 6, telegraph: 0.5 },
     emit(p, k, s, b) { for (let i = 0; i < p.n; i++) { const j = b.spawn(s.ex, s.ey, Math.PI / 2 + (i - (p.n - 1) / 2) * 0.4 + (k % 2) * 0.2, p.speed * (1 + (i % 3) * 0.16), 5); if (j >= 0) { b.k[j] = 1; b.a0[j] = i * 1.7 + k; } } },
   },
-  sickle: {                                         // thrown, then called back: watch your back
-    base: { n: 5, speed: 100, every: 1.25, count: 3, telegraph: 0.55 },
-    emit(p, k, s, b) { const a = aim(s); for (let i = 0; i < p.n; i++) { const j = b.spawn(s.ex, s.ey, a + (i - (p.n - 1) / 2) * 0.42, p.speed, 5); if (j >= 0) { b.k[j] = 2; b.a0[j] = a + (i - (p.n - 1) / 2) * 0.42; } } },
+  sickle: {                                         // boomerangs thrown as far as you are, that come back from behind
+    base: { n: 3, speed: 96, every: 1.8, count: 2, telegraph: 0.6 },
+    emit(p, k, s, b) {
+      const a = aim(s), d = Math.hypot(s.px - s.ex, s.py - s.ey);
+      for (let i = 0; i < p.n; i++) { const o = i - (p.n - 1) / 2, j = b.spawn(s.ex, s.ey, a + o * 0.2, p.speed, 5); if (j >= 0) { b.k[j] = 2; b.a0[j] = a + o * 0.2 + (k % 2 ? 0.1 : 0); b.rg[j] = Math.max(300, d + 135 - Math.abs(o) * 30); b.sd[j] = ((i + k) % 2 ? 1 : -1) * 205 / p.speed; } }
+    },
   },
   bloom: {                                          // two small rings, one fast, one slow
     base: { n: 10, speed: 100, every: 1.15, count: 4, telegraph: 0.55 },
@@ -98,10 +101,25 @@ export const patterns = {
     emit(p, k, s, b) { b.beam?.({ src: s.src, a: aim(s), tele: 1.1, dur: 0.45, track: 1 }); },
   },
   machoire: {                                       // two rays close on a corridor shown in advance
-    base: { n: 2, speed: 125, every: 0.62, count: 5, telegraph: 0.3 },
+    base: { n: 2, speed: 125, every: 0.62, count: 6, telegraph: 0.3 },
     emit(p, k, s, b) {
-      if (!k) { const c = Math.atan2(s.py - s.ey - 40, Math.max(95, Math.min(s.w - 95, s.px)) - s.ex); for (const q of [-1, 1]) b.beam?.({ src: s.src, a0: c + q * 1.0, a1: c + q * 0.21, tele: 1.05, dur: 3.1, close: 1.7, w: 12 }); }
+      if (!k) { const c = Math.atan2(s.py - s.ey - 40, Math.max(95, Math.min(s.w - 95, s.px)) - s.ex); for (const q of [-1, 1]) b.beam?.({ src: s.src, a0: c + q * 1.0, a1: c + q * 0.2, tele: 1.05, dur: 3.9, close: 1.5, w: 12, sway: (s.px > s.w / 2 ? 1 : -1) * 0.2 }); }
       else if (k > 2) b.spawn(s.ex, s.ey + 40, aim(s), p.speed);
+    },
+  },
+  voies: {                                          // the tracks light up, then burn: jump to a dark one
+    base: { n: 3, speed: 120, every: 1.5, least: 1.36, count: 4, telegraph: 0.2 },
+    emit(p, k, s, b) {
+      const all = [30, 90, 150, 210, 270, 330], near = all.reduce((u, v) => Math.abs(v - s.px) < Math.abs(u - s.px) ? v : u), side = [near - 60, near + 60].filter(x => all.includes(x)), calm = side[Math.floor(s.rng() * side.length)], free = all.filter(x => x !== near && x !== calm), out = [near];      // the one under you always burns, one beside it never does
+      while (out.length < 4) out.push(free.splice(Math.floor(s.rng() * free.length), 1)[0]);
+      for (const x of out) b.beam?.({ src: s.src, a: Math.PI / 2, fx: x, tele: 0.9, dur: 0.42, w: 44 });
+    },
+  },
+  volets: {                                         // a fan of rays, then the same fan half a step aside
+    base: { n: 5, speed: 120, every: 1.4, least: 1.28, count: 4, telegraph: 0.2 },
+    emit(p, k, s, b) {
+      if (!k) s.off = s.rng() < 0.5 ? 0 : 0.5; const g = 0.3; for (let i = -3; i <= 3; i++) b.beam?.({ src: s.src, a: Math.PI / 2 + (i + ((k % 2) / 2 + s.off) % 1) * g, tele: 0.85, dur: 0.4, w: 11 });
+      if (k) b.spawn(s.ex, s.ey + 40, aim(s), p.speed);
     },
   },
   curtain: {                                        // a wall with one door, never far from the last door

@@ -23,11 +23,12 @@ export class Pilot {
         for (let i = 0; i < n; i++) chk(X[i], Y[i], VX[i], VY[i], 4); for (const e of E) chk(...e);
         const ex = p.x + cx * 0.5, ey = p.y + cy * 0.5; let sc = Math.min(min, 24) * 10 - (Math.abs(ex - ax) * 0.35 + Math.abs(ey - s.H * (s.ship === 'kabuto' ? 0.6 : 0.76)) * 0.15) - Math.hypot(cx - this.vx, cy - this.vy) * 0.03;
         for (const e of s.enemies) if ((e.kind === 'comet' || (e.kind === 'kasa' && !e.open)) && (e.tele || e.vy > 0) && e.y < p.y && Math.abs(ex - e.x) < (e.kind === 'kasa' ? 42 : 34)) sc -= 120;      // the dive is announced: a person steps aside
+        for (const e of s.mini || []) if (e.jump && !e.dead && Math.hypot(ex - e.x1, ey - e.y1) < 62) sc -= 260 - Math.hypot(ex - e.x1, ey - e.y1);
         const K2 = s.mini?.[0]; if (K2?.kind === 'kasa' && !K2.dead && !K2.open && (K2.tele || K2.vy > 0) && (ex - K2.x) * (p.x - K2.x || 1) < 0) sc -= 90;      // pick a side and stick to it
         for (const e of s.beams) {                              // the line is drawn on screen: leave it, and never cross a live ray
           if (e.t < K.react - e.tele) continue; const jaw = e.a1 !== undefined, side = (x, y, a) => (y - e.y) * Math.cos(a) - (x - e.x) * Math.sin(a), now = side(p.x, p.y, e.a), then = side(ex, ey, e.a);
-          if (Math.abs(then) < (jaw ? 32 : 28)) sc -= 190; if (e.t > -0.3 && now * then < 0) sc -= 260;
-          if (jaw) { const m = s.beams.filter(o => o.a1 !== undefined), mid = m.reduce((z, o) => z + o.a1, 0) / m.length; sc -= Math.abs(side(ex, ey, mid)) * 1.6; }
+          if (Math.abs(then) < (jaw ? 32 : Math.max(28, e.w / 2 + 12))) sc -= 190; if (e.t > -0.3 && now * then < 0) sc -= 260;
+          if (jaw) { const m = s.beams.filter(o => o.a1 !== undefined), mid = m.reduce((z, o) => z + (o.t > o.close ? o.a : o.a1), 0) / m.length; sc -= Math.abs(side(ex, ey, mid)) * 1.6; }
         }
         if (s.boss?.rush && s.boss.rush.t > K.react && s.boss.y < p.y + 380 && Math.abs(ex - s.boss.rush.x) < 68) sc -= 260 - Math.abs(ex - s.boss.rush.x);
         if (ex < 12 || ex > W - 12 || ey < s.H * 0.45 || ey > s.H - 20) sc -= 200; if (sc > best) { best = sc; bx = cx; by = cy; }
