@@ -9,6 +9,7 @@ import { Pilot } from './pilot.js';
 import { Audio } from './audio.js';
 import { MODES, STORY, starsOf, starText } from './modes.js';
 import { LV, START, clean, encode, decode, winner, tally, merge } from './versus.js';
+import { TITLE } from './surprises.js';
 import { CAST, GIFT } from './story.js';
 
 const app = window.VikoApp;                            // only in the Android app: share, copy, paste
@@ -249,7 +250,7 @@ function closeMission(win) {
 }
 function bilan(head) {
   const s = sim, f = frames.slice().sort((a, b) => a - b), q = p => f.length ? f[Math.min(f.length - 1, Math.floor(f.length * p))] : 0, gap = s.hits.length ? s.t / s.hits.length : 0;
-  $('report').value = [`Vikotoryu, version ${VERSION}${s.daily ? ' (défi du ' + dayText(s.daily) + ')' : ''} : ${head}`, `Niveau ${s.level}, danger ${s.danger}${s.danger ? ' (' + Object.entries(s.pact).map(([k, v]) => k + v).join(' ') + ')' : ''}, allègement ${lite}, adaptatif ${s.adaptive ? 'oui' : 'non'}, vitesse ${opt.speed} %, rang final ${s.rank.value.toFixed(2)}, partie n° ${prog.runs}`, `Durée ${mmss(s.t)}, score ${fmt(s.score)}, dragons ${s.ultis}, frôlés ${s.grazes}, éclats ${s.gems}`, `Coups : ${s.hits.length}${gap ? ' (un toutes les ' + Math.round(gap) + ' s)' : ''} : ${s.hits.map(h => h.join('/')).join(' ')}`, `Cartes : ${Object.entries(s.up).map(([k, v]) => k + v).join(' ')}`, ...(faults.length ? [`Erreurs : ${faults.join(' | ')}`] : []), `Images : médiane ${q(0.5).toFixed(1)} ms, 95 % sous ${q(0.95).toFixed(1)} ms, pire ${q(1).toFixed(0)} ms, écran ${innerWidth}x${innerHeight} x${(+devicePixelRatio).toFixed(2)}`].join('\n');
+  $('report').value = [`Vikotoryu, version ${VERSION}${s.daily ? ' (défi du ' + dayText(s.daily) + ')' : ''} : ${head}`, `Niveau ${s.level}, danger ${s.danger}${s.danger ? ' (' + Object.entries(s.pact).map(([k, v]) => k + v).join(' ') + ')' : ''}, allègement ${lite}, adaptatif ${s.adaptive ? 'oui' : 'non'}, vitesse ${opt.speed} %, rang final ${s.rank.value.toFixed(2)}, partie n° ${prog.runs}`, `Durée ${mmss(s.t)}, score ${fmt(s.score)}, dragons ${s.ultis}, frôlés ${s.grazes}, éclats ${s.gems}`, `Coups : ${s.hits.length}${gap ? ' (un toutes les ' + Math.round(gap) + ' s)' : ''} : ${s.hits.map(h => h.join('/')).join(' ')}`, ...(s.met?.length ? [`Surprises : ${s.met.join(', ')}`] : []), `Cartes : ${Object.entries(s.up).map(([k, v]) => k + v).join(' ')}`, ...(faults.length ? [`Erreurs : ${faults.join(' | ')}`] : []), `Images : médiane ${q(0.5).toFixed(1)} ms, 95 % sous ${q(0.95).toFixed(1)} ms, pire ${q(1).toFixed(0)} ms, écran ${innerWidth}x${innerHeight} x${(+devicePixelRatio).toFixed(2)}`].join('\n');
   $('report').hidden = true; $('copy').textContent = 'COPIER LE BILAN';
 }
 const afterEnd = () => { const q = sim?.q; if (!q) return hangar(); q.id === 'histoire' ? story() : quest(q.id); };
@@ -307,7 +308,7 @@ function back() {                                    // the Android back button;
 }
 if (app) $('full').hidden = true;
 // ---------- updates: the Android side does the work, this only tells the player ----------
-export const VERSION = 13;
+export const VERSION = 14;
 let fresh = null, looked = performance.now();
 // Android keeps the app alive in the background, so looking only at start-up is not enough: look again on every return
 function seek() { if (!app?.check || fresh || performance.now() - looked < 45000) return; looked = performance.now(); app.check(); }
@@ -331,6 +332,12 @@ $('level').onclick = e => { if (e.target.dataset.v) { opt.level = e.target.datas
 // ---------- HUD: the page is touched only when a value changes ----------
 const seen = {}; const set = (k, v, f) => { if (seen[k] !== v) { seen[k] = v; f(v); } };
 const arc = document.querySelector('#ult .arc'), bossB = document.querySelector('#bossbar b');
+function shopOf(s) {                                 // the merchant's three rings, with what they hold and what it costs
+  const S = s.sup, on = S?.k === 'marchand' && S.st === 'on' && S.t > 0.7, el = $('shop'); set('shop', on ? S.items.map(o => (o.sold ? 's' : s.gems >= o.price ? 'r' : 'p')).join('') + s.gems : '', v => {
+    el.hidden = !v; if (!v) return; const name = o => o.k === 'coque' ? 'COQUE +1' : o.k === 'dragon' ? 'DRAGON PRET' : o.k === 'combo' ? 'SCORE X8' : caps(CARD[o.id].name);
+    el.innerHTML = `<p class="ar" style="top:${(S.items[0].y - 66) / s.H * 100}%">TES ECLATS : ${s.gems}</p>` + S.items.map(o => `<div class="ar ${o.sold ? 'sold' : s.gems >= o.price ? '' : 'poor'}" style="left:${o.x / 3.6}%;top:${o.y / s.H * 100}%">${o.k === 'coque' ? '<img src="img/heart.png" alt="">' : o.k === 'dragon' ? `<img src="img/head_${s.st.kind}.png" alt="">` : o.k === 'combo' ? '<img src="img/gem.png" alt="">' : icon(CARD[o.id], s.st.kind, 44)}<b>${o.sold ? 'ACHETE' : name(o)}</b><u>${o.price}</u></div>`).join('');
+  });
+}
 function hud(force) {
   if (force) for (const k in seen) delete seen[k]; const s = sim;
   set('hull', s.hp + '/' + s.maxHp, () => { $('hull').className = s.hp <= 1 ? 'low' : ''; $('hull').innerHTML = Array.from({ length: s.maxHp }, (_, i) => `<i class="${i < s.hp ? '' : 'off'}"></i>`).join(''); $('hull').setAttribute('aria-label', `Coque ${s.hp} sur ${s.maxHp}`); });
@@ -340,6 +347,7 @@ function hud(force) {
   set('arc', Math.floor((fly || part) * 12 + 1e-6), v => arc.style.strokeDasharray = v ? Array(v).fill('15.85 3').join(' ') + ' 0 999' : '0 999'); set('fill', full ? 100 : Math.floor(s.charge * 100), v => { $('ultF').style.clipPath = `inset(${100 - v}% 0 0 0)`; });
   set('ustate', state, v => { $('ult').classList.toggle('ready', v === 'ready'); $('ult').classList.toggle('fly', v === 'fly'); }); set('ulv', state === 'fly' ? '' : full ? 'PRET' : Math.floor(s.charge * 100) + '%', v => { $('ulv').textContent = v; }); set('ustock', full && s.st.uStock > 1 ? 'x' + Math.floor(s.charge) : '', v => { $('uls').textContent = v; $('uls').hidden = !v; });
   if (s.vs?.a) { const o = s.vs.a, L = rival(s), over = s.score > o.score; set('goal', 'vs' + s.step7 + over + (s.score > L), () => { const G = $('goal'); G.hidden = false; G.innerHTML = over ? `<b>DEVANT ${caps(o.n)}</b><br>${fmt(o.score)}` : `${caps(o.n)} <b class="${s.score > L ? '' : 'bad'}">${fmt(L)}</b><br>${s.step7 < o.split.length ? 'FIN DE SALLE ' + (s.step7 + 1) : 'SCORE FINAL'}`; }); if (over && !s.vs.passed && s.state === 'room') { s.vs.passed = 1; snd.play('ready'); buzz([30, 30, 90]); big('Devant !', 'Tu dépasses ' + o.n); } } else set('goal', s.goal ? s.goal + [s.inn.reduce((a, o) => a + (o.st === 'tail'), 0), s.saved, s.lost, s.wall, s.at] : '', v => { const G = $('goal'); G.hidden = !v; if (v) G.innerHTML = s.goal === 'sauver' ? `A BORD <b>${s.inn.reduce((a, o) => a + (o.st === 'tail'), 0)}</b> SAUVES <b>${s.saved}</b><br>DISPARUS <b class="${s.lost > s.q.lim * 0.6 ? 'bad' : ''}">${s.lost}/${s.q.lim}</b>` : `BARRIERE <b class="${s.wall < s.wallMax * 0.35 ? 'bad' : ''}">${s.wall}/${s.wallMax}</b>${s.q.endless ? `<br>ASSAUT <b>${s.at + 1}</b>` : ''}`; });
+  shopOf(s);
   const duel = !s.boss && s.mini && s.miniHp > 0; set('boss', (!!s.boss || !!duel) && s.state === 'room', v => { $('bossbar').hidden = !v; }); if (duel) set('bhp', Math.round(s.miniHp * 200), v => { bossB.style.transform = `scaleX(${v / 200})`; }); if (s.boss) set('bhp', Math.max(0, Math.round(s.boss.hp / s.boss.max * 200)), v => { bossB.style.transform = `scaleX(${v / 200})`; });
 }
 function big(t, sub = '', alert) { const b = $('big'); b.className = ''; b.innerHTML = '<span class="mono"></span><span class="ar"></span>'; b.children[0].textContent = t; b.children[1].textContent = caps(sub); void b.offsetWidth; b.className = 'on' + (alert ? ' alert' : ''); }
@@ -364,6 +372,12 @@ function react() {
       case 'room': scene.setSky(sim.sky); if (screen === 'play') mark(); if (e.boss) { $('bossName').textContent = caps(e.name); big('ALERTE', e.name, true); } else if (sim.q && !sim.guide) big({ sauver: 'Sauve-les', garder: 'Tiens bon' }[sim.goal] || e.name, legOf(sim) + (sim.goal ? ' - ' + e.name : '')); else if (!sim.guide) big(e.name, `Salle ${sim.step7 + 1} sur 7` + (sim.danger ? ` - danger ${sim.danger}` : '')); break;
       case 'world': snd.world = e.world; if (e.world && !e.quiet) scene.flashOf(0.9, [0, 0xd8ffd0, 0xbfe0ff][e.world]); break;
       case 'mini': big('Duel', e.name, true); $('bossName').textContent = e.name.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); snd.play('warn'); break;
+      case 'sup': {
+        const T = TITLE[e.k]; if (e.s === 'in') { snd.play('sup', e.k); big(Array.isArray(T.t) ? T.t[e.world] : T.t, T.s, e.k === 'rival'); buzz(30); }
+        else { if (e.k !== 'marchand' && e.k !== 'averse') snd.play(e.win ? 'supwin' : 'supout'); if (e.k === 'convoi') big(e.win ? 'Pillé !' : 'Il est passé', e.note.slice(7).replace('/', ' sur ')); else if (e.k === 'rival') big(e.win ? 'Ginga battu' : 'Ginga file', e.win ? 'Il reviendra' : 'Il t’attend plus loin'); else if (e.k === 'averse') big('Bien joué', 'Le ciel est dégagé'); }
+        break;
+      }
+      case 'buy': snd.play('buy'); buzz(30); if (e.id) big(CARD[e.id].name, 'Carte achetée'); break;
       case 'reborn': snd.play('reborn'); stop = 0.4; stopK = 0.1; big('Renaissance'); buzz([60, 40, 160]); break;
       case 'bossWarn': snd.play('warn'); break;
       case 'voice': snd.voice(e.k, e.a); break; case 'land': snd.voice('toad', 'land'); buzz(35); break; case 'charge': if (!e.mute) snd.play('charge'); break;

@@ -85,6 +85,11 @@ export class Audio {
       case 'fold': H(t, 0.22, 0.4, S, 'highpass', 1800, 5200); T('square', 320, 900, t, 0.14, 0.12, S, { cut: 2400 }); break;
       case 'lure': T('sine', 1300, 700, t, 0.16, 0.08, S); T('sine', 1950, 1050, t + 0.03, 0.16, 0.05, S); break;
       case 'blast': H(t, 0.16, 0.26, S, 'lowpass', 1500, 120); T('sine', 150, 50, t, 0.14, 0.24, S); break;
+      case 'sup': ({ averse: () => { H(t, 1.2, 0.5, S, 'lowpass', 160, 700); [48, 47, 46].forEach((m, i) => T('sawtooth', N(m), N(m - 3), t + i * 0.26, 0.3, 0.16, S, { cut: 700 })); }, convoi: () => { for (const f of [147, 185, 220]) T('sawtooth', f, f * 0.99, t, 0.8, 0.09, S, { cut: 1300, a: 0.05 }); [76, 79, 84].forEach((m, i) => T('square', N(m), N(m), t + 0.5 + i * 0.08, 0.14, 0.1, S, { cut: 3600 })); }, nuit: () => { T('sawtooth', 320, 38, t, 1.1, 0.22, S, { cut: 1400, cut1: 120, q: 6 }); T('sine', 58, 50, t + 0.3, 1.6, 0.4, S); }, rival: () => { [57, 63, 57, 64].forEach((m, i) => T('sawtooth', N(m), N(m), t + i * 0.13, 0.16, 0.16, S, { cut: 1900, q: 5 })); H(t + 0.4, 0.5, 0.3, S, 'bandpass', 700, 2600, 1.4); }, marchand: () => { [79, 83, 86, 91, 86].forEach((m, i) => { T('triangle', N(m), N(m), t + i * 0.13, 0.4, 0.18, S); T('sine', N(m + 12), N(m + 12), t + i * 0.13, 0.2, 0.06, S); }); } })[o]?.(); break;
+      case 'supwin': [76, 81, 85, 88].forEach((m, i) => T('square', N(m), N(m), t + i * 0.07, 0.2, 0.12, S, { cut: 3800 })); break;
+      case 'supout': [69, 64, 61].forEach((m, i) => T('triangle', N(m), N(m), t + i * 0.12, 0.2, 0.18, S)); break;
+      case 'buy': [83, 88, 95].forEach((m, i) => T('square', N(m), N(m), t + i * 0.06, 0.16, 0.13, S, { cut: 4200 })); H(t, 0.05, 0.2, S, 'highpass', 6000, 4000); break;
+      case 'nope': for (const d of [0, 0.12]) T('square', 150, 130, t + d, 0.08, 0.14, S, { cut: 900 }); break;
       case 'reborn': H(t, 1, 0.7, S, 'bandpass', 500, 2600, 1); [57, 64, 69, 76, 81].forEach((m, i) => T('sawtooth', N(m), N(m), t + i * 0.09, 0.5, 0.14, S, { cut: 2600 })); break;
       case 'unform': T('triangle', 1300, 420, t, 0.35, 0.2, S); H(t, 0.3, 0.25, S, 'highpass', 5200, 1800); break;
       case 'roar': H(t, 1, 0.8, S, 'bandpass', 900, 200, 0.9); T('sawtooth', 210, 60, t, 0.9, 0.45, S, { cut: 2400, cut1: 300, q: 6 }); break;
