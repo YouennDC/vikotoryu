@@ -91,8 +91,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #6ef5dc;outline-offse
   #bossbar{position:absolute;top:calc(92px + var(--sat));left:20px;right:20px;text-shadow:0 2px 0 #0a0610}#bossbar div{height:12px;padding:2px;background:var(--night);box-shadow:0 0 0 2px var(--red);margin-top:5px}#bossbar b{display:block;height:100%;background:linear-gradient(#ffb35c,var(--red));transform-origin:0 50%}
   #ult{pointer-events:auto;position:absolute;bottom:calc(16px + var(--sab));left:12px;width:88px;height:88px;touch-action:none}#ult.right{left:auto;right:12px}
   #ult svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform:rotate(-90deg)}#ult .bg{fill:#0a0610d0;stroke:#4b2a3a;stroke-width:8;stroke-dasharray:15.850 3}#ult .arc{fill:none;stroke:var(--orange);stroke-width:8;stroke-dasharray:0 999}
-  #ult img{position:absolute;left:18px;top:25px;width:54px;filter:brightness(.42) saturate(.5)}#ult.ready img{filter:none}#ult.ready .arc{stroke:var(--gold)}#ult.ready{animation:pulse .42s steps(2) infinite alternate}@keyframes pulse{to{transform:scale(1.08)}}
-  #ult span{position:absolute;right:-4px;bottom:0;background:var(--red);color:#fff;padding:3px 4px 2px 6px;font-size:11px}
+  #ult img{position:absolute;left:18px;top:21px;width:54px;filter:brightness(.3) saturate(.25)}#ult #ultF{filter:none}#ult.ready .arc{stroke:var(--gold)}#ult.fly .arc{stroke:#6ef5dc}#ult.ready{animation:pulse .42s steps(2) infinite alternate}@keyframes pulse{to{transform:scale(1.08)}}
+  #ult span{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);background:var(--night);box-shadow:0 0 0 2px #6b3a4a;color:var(--ink);padding:4px 5px 2px 7px;font-size:11px;line-height:1;white-space:nowrap}#ult span:empty{display:none}#ult.ready span{background:linear-gradient(var(--gold),var(--orange));color:#2a0d02;box-shadow:0 0 0 2px var(--night)}#uls{position:absolute;right:-6px;top:-4px;background:var(--red);color:#fff;padding:4px 4px 2px 6px;font-size:11px;line-height:1;font-weight:400}
   #big{position:absolute;top:33%;left:8px;right:8px;text-align:center;opacity:0;filter:drop-shadow(0 3px 0 #0a0610)}#big .mono{font-size:31px;display:block}#big .ar{display:block;margin-top:10px;text-shadow:0 2px 0 #0a0610}
   #big.on{animation:big 2.1s steps(24)}#big.alert .mono{background:none;color:#ff4a3a}@keyframes big{0%{opacity:0;transform:scaleY(.1)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
   #hold{position:absolute;bottom:calc(128px + var(--sab));left:20px;right:20px;text-align:center;text-shadow:0 2px 0 #0a0610}
@@ -106,7 +106,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #6ef5dc;outline-offse
     <div id="bossbar" class="ar" hidden><span id="bossName">STATION KUROBOSHI</span><div><b></b></div></div>
     <div id="big" aria-live="polite"></div>
     <div id="tip" hidden><p class="ar" id="tipN"></p><b class="ar" id="tipT"></b><p id="tipP"></p><button class="alt" id="tipX">PASSER</button></div><div id="hold" class="ar" hidden>POSE TON POUCE ET GLISSE</div>
-    <button id="ult" aria-label="Libérer le dragon"><svg viewBox="0 0 88 88"><circle class="bg" cx="44" cy="44" r="36"/><circle class="arc" cx="44" cy="44" r="36"/></svg><img alt=""><span id="ulv" class="ar">1</span></button>
+    <button id="ult" aria-label="Libérer le dragon"><svg viewBox="0 0 88 88"><circle class="bg" cx="44" cy="44" r="36"/><circle class="arc" cx="44" cy="44" r="36"/></svg><img alt=""><img id="ultF" alt=""><span id="ulv" class="ar">0%</span><b id="uls" class="ar" hidden></b></button>
     <div id="perf" hidden></div>
   </div>
   <button id="demo" class="ar" hidden><span>DEMO</span><span class="blink">INSERT COIN</span></button>
@@ -176,6 +176,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #6ef5dc;outline-offse
     <label class="opt">Effets sonores<input type="range" id="sfx" min="0" max="100" step="5"></label>
     <label class="opt">Bouton du dragon à droite<small>Un second doigt n’importe où marche aussi.</small><input type="checkbox" id="right"></label>
     <label class="opt">Ralenti sans le pouce<small>Le temps ralentit quand tu lèves le doigt.</small><input type="checkbox" id="lift"></label>
+    <label class="opt">Tirs colorés par ennemi<small>Rose : machines. Vert : créatures. Orange : engins lourds. Violet : énergie. Coupé, tout est rose.</small><input type="checkbox" id="inks"></label>
     <label class="opt">Vibrations<input type="checkbox" id="vibe"></label>
     <label class="opt">Secousses et flashs<input type="checkbox" id="shake"></label>
     <label class="opt">Écran cathodique<input type="checkbox" id="crtOn"></label>

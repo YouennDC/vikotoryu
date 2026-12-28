@@ -54,6 +54,8 @@ export const KINDS = {
   affut: { hp: 42, r: 23, score: 700, pod: 1, gems: 8 },
   express: { hp: 800, r: 50, score: 20000, boss: 1, gems: 40 },
 };
+// the colour of a shot says who fired it: 0 machines, 1 living things, 2 heavy engines, 3 pure energy
+export const INK = { wasp: 1, beetle: 1, moth: 1, mantis: 1, spitter: 1, centi: 1, centih: 1, puff: 1, snapper: 1, queen: 1, toad: 1, totem: 1, herse: 2, fourgon: 2, oni: 2, wagon: 2, affut: 2, express: 2, kasa: 2, spinner: 3, pulsar: 3, rotor: 3, toit: 3, spectre: 3, twin: 3, brouil: 3 };
 const SOLO = ['machoire', 'voies', 'volets', 'fourche'];             // laser attacks fill the screen: nothing else runs with them
 export const SCROLL = 40;                             // the jungle floor moves this many units a second
 const GROUP = { dart5: 1, dart8: 1, wasp6: 1, wasp9: 1, centi: 1, vineL: 1, vineR: 1, moto6: 1, moto9: 1, convoi: 1 };
@@ -137,7 +139,7 @@ export class Sim {
     });
     if (save) for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact']) if (save[k] !== undefined) this[k] = save[k];
     if (save) this.rank.value = save.rank;
-    this.shots = new Bullets(500, ['d', 'pc', 'last', 'life', 'w']); this.foe = new Bullets(1200, ['gz', 'k', 'age', 'a0', 'rg', 'sd']); this.foe.beam = o => this.addBeam(o);
+    this.shots = new Bullets(500, ['d', 'pc', 'last', 'life', 'w']); this.foe = new Bullets(1200, ['gz', 'k', 'age', 'a0', 'rg', 'sd', 'c']); this.foe.beam = o => this.addBeam(o);
     this.p = { x: W / 2, y: H * 0.78, px: W / 2, py: H * 0.78, tx: W / 2, ty: H * 0.78, inv: 1.5, fire: 0, mis: 0, phase: 0, orbA: 0, orbCd: [0, 0] };
     this.enemies = []; this.shards = []; this.missiles = []; this.dragons = [];
     this.stasis = 0; this.hitN = 0; this.starN = 0; this.alch ??= 0;
@@ -197,7 +199,7 @@ export class Sim {
     if (((this.step7 >= 3 && this.wave % 3 === 1) || (this.mod === 'filon' && this.wave % 2)) && !list.some(k => GROUP[k])) this.group(this.W.swarm);        // later rooms never leave the sky empty
   }
   duel() {                                                      // half a boss, in the middle of a universe
-    const w = this.W, n = w.mini.length; this.mini = w.mini.map((k, i) => this.add(k, n > 1 ? W * (0.25 + i * 0.5) : W / 2, -70, { slot: i, seq: i * 2, wait: 1.6 + i * 1.3, act: 0, open: 0 })); this.rare = true; this.emit('mini', { name: w.miniName });
+    const w = this.W, n = w.mini.length; this.mini = w.mini.map((k, i) => this.add(k, n > 1 ? W * (0.25 + i * 0.5) : W / 2, -70, { slot: i, seq: i * 2, wait: 1.6 + i * 1.3, act: 0, open: 0 })); this.rare = true; this.emit('mini', { name: w.miniName }); this.say(w.mini[0], 'in');
   }
   group(k) {
     const g = this.rng, side = g() < 0.5 ? -1 : 1;
@@ -226,7 +228,7 @@ export class Sim {
     this.enemies.push(e); return e;
   }
   startBoss() {
-    const w = this.W, b = this.boss = this.add(w.boss, W / 2, -90, { phase: 0, seq: 0, live: [], wait: 2.2, main: true });
+    const w = this.W, b = this.boss = this.add(w.boss, W / 2, -90, { phase: 0, seq: 0, live: [], wait: 2.2, main: true }); this.say(w.boss, 'in');
     for (let i = 0; i < 4; i++) this.add(w.pods, W / 2, -90, { boss: b, slot: i, ext: 0, lunge: 0 });
   }
   nextWorld() { this.boss = null; this.beams = []; this.enemies = []; this.dragons = []; this.missiles = []; this.shots.n = 0; this.foe.n = 0; this.shards = []; this.hp = this.law('heal') > 2 ? Math.min(this.maxHp, this.hp + 2) : this.maxHp; this.restat(); this.rare = true; this.mini = null; this.deal(); }
@@ -325,7 +327,7 @@ export class Sim {
       if (e.jam > 0) e.jam -= dt;
       if (e.ice > 0) { e.ice -= dt; if (!e.main) continue; }
       e.t += dt;
-      const k = e.kind;
+      const k = e.kind; this.foe.ink = INK[k];
       if (k === 'dart') {
         const q = e.t - e.path.d; if (q < 0) { e.y = -30; continue; }
         e.y = -20 + q * e.path.sp; e.x = clamp(e.path.x0 + Math.sin(q * 1.9) * e.path.amp * -e.path.dir, 10, W - 10);
@@ -363,16 +365,16 @@ export class Sim {
         e.act -= dt; if (e.act <= 0) { if (e.ghost) { e.ghost = 0; e.act = 2.6; const a = Math.atan2(p.y - e.y, p.x - e.x), off = this.rng() < 0.5 ? 0 : Math.PI / 4; for (let i = 0; i < 4; i++) this.addBeam({ src: e, a: a + off + i * Math.PI / 2, tele: 0.95, dur: 0.5, w: 10 }); this.emit('lure', { x: e.x, y: e.y }); } else { e.ghost = 1; e.act = 1 - this.rank.value * 0.3; this.emit('lure', { x: e.x, y: e.y }); e.nx = 45 + this.rng() * (W - 90); e.ny = 110 + this.rng() * this.H * 0.36; } }
         if (e.ghost && e.nx) { e.x += (e.nx - e.x) * Math.min(1, dt * 6); e.y += (e.ny - e.y) * Math.min(1, dt * 6); } e.rot += dt * (e.ghost ? 6 : 0.6);
       } else if (k === 'twin') {                               // two halves of one mirror; the survivor loses its temper
-        const q = e.slot ? 1 : -1, mate = this.enemies.find(o => o !== e && o.kind === 'twin' && !o.dead), T = e.t * (mate ? 0.9 : 1.5); e.rage = !mate;
+        const q = e.slot ? 1 : -1, mate = this.enemies.find(o => o !== e && o.kind === 'twin' && !o.dead), T = e.t * (mate ? 0.9 : 1.5); if (!mate && !e.rage) this.say('twin', 'rage'); e.rage = !mate;
         e.x += ((mate ? W / 2 + q * (92 + Math.sin(T) * 30) : W / 2 + Math.sin(T) * 118) - e.x) * Math.min(1, dt * 3); e.y += (178 + Math.sin(T * 1.6 + e.slot * Math.PI) * 40 - e.y) * Math.min(1, dt * 3);
       } else if (k === 'toad') {                               // it sits, looks at a landing spot, then jumps: the splash is a ring
-        e.act -= dt; if (!e.jump && e.t > 1.2 && e.act <= 0 && !e.em) { e.jump = 0.001; e.x0 = e.x; e.y0 = e.y; const n = (e.hop || 0) % 4; e.low = n !== 3; if (n === 1) { e.x1 = this.p.x; e.y1 = this.p.y; } else { e.x1 = 50 + this.rng() * (W - 100); e.y1 = e.low ? 210 + this.rng() * (this.H - 330) : 165; } e.x1 = clamp(e.x1, 50, W - 50); e.y1 = clamp(e.y1, 160, this.H - 70); }
-        if (e.jump) { e.jump += dt; const f = clamp((e.jump - 0.65) / 0.55, 0, 1); e.x = e.x0 + (e.x1 - e.x0) * f; e.y = e.y0 + (e.y1 - e.y0) * f; e.high = Math.sin(f * Math.PI); if (f >= 1) { e.jump = 0; e.high = 0; e.hop = (e.hop || 0) + 1; e.act = e.hop % 4 ? 0.3 : 2.6; const n = 12 + Math.round(this.rank.value * 8), near = Math.hypot(p.x - e.x, p.y - e.y) < 95, to = Math.atan2(p.y - e.y, p.x - e.x); for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * TAU, da = Math.abs(((a - to + Math.PI) % TAU + TAU) % TAU - Math.PI); if (!near || da > 0.7) this.foe.spawn(e.x, e.y, a, 92 + this.rank.value * 40); } this.emit('quake', { x: e.x, y: e.y }); } }
+        e.act -= dt; if (!e.jump && e.t > 1.2 && e.act <= 0 && !e.em) { e.jump = 0.001; e.croak = 0; e.x0 = e.x; e.y0 = e.y; const n = (e.hop || 0) % 4; e.low = n !== 3; if (n === 1) { e.x1 = this.p.x; e.y1 = this.p.y; } else { e.x1 = 50 + this.rng() * (W - 100); e.y1 = e.low ? 210 + this.rng() * (this.H - 330) : 165; } e.x1 = clamp(e.x1, 50, W - 50); e.y1 = clamp(e.y1, 160, this.H - 70); }
+        if (e.jump) { e.jump += dt; if (e.jump > 0.62 && !e.croak) { e.croak = 1; this.say('toad', 'up'); } const f = clamp((e.jump - 0.65) / 0.55, 0, 1); e.x = e.x0 + (e.x1 - e.x0) * f; e.y = e.y0 + (e.y1 - e.y0) * f; e.high = Math.sin(f * Math.PI); if (f >= 1) { e.jump = 0; e.high = 0; e.hop = (e.hop || 0) + 1; e.act = e.hop % 4 ? 0.3 : 2.6; const n = 12 + Math.round(this.rank.value * 8), near = Math.hypot(p.x - e.x, p.y - e.y) < 95, to = Math.atan2(p.y - e.y, p.x - e.x); for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * TAU, da = Math.abs(((a - to + Math.PI) % TAU + TAU) % TAU - Math.PI); if (!near || da > 0.7) this.foe.spawn(e.x, e.y, a, 92 + this.rank.value * 40); } this.emit('land', { x: e.x, y: e.y }); } }
         else if (e.y < 172) e.y += (172 - e.y) * Math.min(1, dt * 3);
       } else if (k === 'kasa') {                               // open, it spins and nothing gets through; folded, it dives and can be hurt
         e.act -= dt; if (e.act <= 0 && (e.open || e.y < 230 && e.dive < 1)) { e.open = e.open ? 0 : 1; e.act = e.open ? 4.2 : 7; e.dive = 0; e.em = null; e.tele = 0; e.vy = 0; this.emit('fold', { x: e.x, y: e.y }); }
-        if (e.open) { e.rot += dt * 2.6; e.r = 42; e.x += (W / 2 + Math.sin(e.t * 0.7) * 70 - e.x) * Math.min(1, dt * 2.4); e.y += (190 - e.y) * Math.min(1, dt * 2.4); }
-        else { e.r = 24; e.dive += dt; if (e.dive < 1.7) { e.y += (170 - e.y) * Math.min(1, dt * 5); if (e.dive < 1.25) e.x += (p.x - e.x) * Math.min(1, dt * 4.5); e.tele = Math.max(0, (e.dive - 0.7) / 1.0); } else { if (e.tele) { e.tele = 0; e.vy = 120; this.emit('dash', { x: e.x, y: e.y }); } e.vy = Math.min(680, e.vy + 1500 * dt); e.y += e.vy * dt; if (e.y > this.H + 60) { e.y = e.py = -60; e.dive = 0; e.vy = 0; } } }
+        if (e.open) { if ((e.whirl = (e.whirl || 0) - dt) <= 0) { e.whirl = 0.42; this.say('kasa', 'whirl'); } e.rot += dt * 2.6; e.r = 42; e.x += (W / 2 + Math.sin(e.t * 0.7) * 70 - e.x) * Math.min(1, dt * 2.4); e.y += (190 - e.y) * Math.min(1, dt * 2.4); }
+        else { e.r = 24; e.dive += dt; if (e.dive < 1.7) { e.y += (170 - e.y) * Math.min(1, dt * 5); if (e.dive < 1.25) e.x += (p.x - e.x) * Math.min(1, dt * 4.5); e.tele = Math.max(0, (e.dive - 0.7) / 1.0); } else { if (e.tele) { e.tele = 0; e.vy = 120; this.emit('dash', { x: e.x, y: e.y }); this.say('kasa', 'dive'); } e.vy = Math.min(680, e.vy + 1500 * dt); e.y += e.vy * dt; if (e.y > this.H + 60) { e.y = e.py = -60; e.dive = 0; e.vy = 0; } } }
       } else if (k === 'moto') {
         let q = (e.t - e.path.d) * e.path.sp; if (q < 0) { e.y = -30; continue; } const P = e.path.pts; let i = 0, l = 0;
         for (; i < P.length - 1; i++) { l = Math.abs(P[i + 1][0] - P[i][0]) + Math.abs(P[i + 1][1] - P[i][1]); if (q < l) break; q -= l; }
@@ -384,9 +386,9 @@ export class Sim {
         if ((e.drop -= dt) <= 0 && e.x > 14 && e.x < W - 14) { e.drop = 2.3 - this.rank.value; e.kick = 1; this.foe.spawn(e.x, e.y + 14, Math.PI / 2, 95 + this.rank.value * 70); }
       } else if (k === 'affut') {                               // four guns on two escort wagons
         const B = e.boss; e.x = W / 2 + (e.slot % 2 ? 120 : -120); e.y = B.y + (e.slot > 1 ? 52 : -52) + Math.sin(B.t * 0.8 + (e.slot % 2) * 2.4) * 34; const want = Math.atan2(p.y - e.y, p.x - e.x); e.ga ??= want; e.ga += (((want - e.ga + Math.PI) % TAU + TAU) % TAU - Math.PI) * Math.min(1, dt * 4);
-        e.next = (e.next ?? 3.4 + e.slot * 0.8) - dt; e.warn = e.next < 0.5 ? clamp(1 - e.next / 0.5, 0, 1) : 0; if (e.next <= 0) { e.salvo = (e.salvo || 0) + 1; e.next = e.salvo % 3 ? 0.16 : 3.4 - this.rank.value * 1.2; e.kick = 1; e.warn = 0; this.foe.spawn(e.x + Math.cos(e.ga) * 24, e.y + Math.sin(e.ga) * 24, e.ga, 130 + this.rank.value * 70); }
+        e.next = (e.next ?? 3.4 + e.slot * 0.8) - dt; e.warn = e.next < 0.5 ? clamp(1 - e.next / 0.5, 0, 1) : 0; if (e.next <= 0) { e.salvo = (e.salvo || 0) + 1; e.next = e.salvo % 3 ? 0.16 : 3.4 - this.rank.value * 1.2; e.kick = 1; e.warn = 0; this.say('affut', 'gun'); this.foe.spawn(e.x + Math.cos(e.ga) * 24, e.y + Math.sin(e.ga) * 24, e.ga, 130 + this.rank.value * 70); }
       } else if (k === 'express') {
-        e.shield = this.enemies.some(o => KINDS[o.kind].pod && !o.dead); if (!e.shield) e.esc = (e.esc || 0) + dt;
+        e.shield = this.enemies.some(o => KINDS[o.kind].pod && !o.dead); if (!e.shield) e.esc = (e.esc || 0) + dt; if ((e.clack = (e.clack || 0) - dt) <= 0) { e.clack = e.rush?.v ? 0.16 : 0.62; this.say('express', e.rush?.v ? 'rush' : 'clack'); }
         const R = e.rush;
         if (R) {                                                // it picks a track, lights it, then runs the whole street
           R.t += dt; if (R.t < R.tele) { e.x += (R.x - e.x) * Math.min(1, dt * 5); e.y += (105 - e.y) * Math.min(1, dt * 3); e.tele = R.t / R.tele; }
@@ -398,7 +400,7 @@ export class Sim {
       } else if (k === 'snapper') {                            // waits beside the queen, then bites
         const a = 0.42 + e.slot * 0.767, B = e.boss; e.next = (e.next ?? 3 + e.slot * 1.6) - dt;
         if (e.next <= 0 && B.t > 4 && !this.enemies.some(o => o !== e && o.lunge > 0)) { e.next = 6.5 + this.rng() * 2; e.lunge = 1.7; e.la = Math.atan2(p.y - e.y, p.x - e.x); e.tele = 0.01; }
-        let ox = 0, oy = 0; if (e.lunge > 0) { e.lunge -= dt; const q = 1.7 - e.lunge; if (q < 0.75) e.tele = q / 0.75; else { if (e.tele) { e.tele = 0; this.emit('dash', { x: e.x, y: e.y }); } const f = q < 1.05 ? (q - 0.75) / 0.3 : 1 - (q - 1.05) / 0.65; ox = Math.cos(e.la) * 270 * f; oy = Math.sin(e.la) * 270 * f; } }
+        let ox = 0, oy = 0; if (e.lunge > 0) { e.lunge -= dt; const q = 1.7 - e.lunge; if (q < 0.75) e.tele = q / 0.75; else { if (e.tele) { e.tele = 0; this.say('snapper', 'bite'); this.emit('dash', { x: e.x, y: e.y }); } const f = q < 1.05 ? (q - 0.75) / 0.3 : 1 - (q - 1.05) / 0.65; ox = Math.cos(e.la) * 270 * f; oy = Math.sin(e.la) * 270 * f; } }
         e.x = clamp(B.x - Math.cos(a) * 138 + Math.sin(e.t * 1.7 + e.slot) * 8 + ox, 14, W - 14); e.y = B.y + Math.sin(a) * 104 + Math.cos(e.t * 1.3 + e.slot * 2) * 7 + oy; e.rot = Math.atan2(p.y - e.y, p.x - e.x);
       } else if (e.main) {
         e.y += (182 - e.y) * dt * 1.4; e.x = W / 2 + Math.sin(e.t * 0.5) * (e.phase ? 62 : 16) * Math.min(1, e.t / 4); e.rot += dt * (0.25 + e.phase * 0.25);
@@ -414,9 +416,10 @@ export class Sim {
       }
     }
   }
+  say(k, a, o) { this.emit('voice', { k, a, ...o }); }
   track() { return RAILS.reduce((a, b) => Math.abs(b - this.p.x) < Math.abs(a - this.p.x) ? b : a); }
   // ---------- beams: a thin line first, then the ray. Cars stop them, and so does the death of the shooter ----------
-  addBeam(o) { const a = o.a0 ?? o.a; this.beams.push({ w: 10, close: 1, ...o, a, a0: a, x: o.src.x, y: o.src.y, t: -o.tele, len: 1200 }); this.emit('aim', { x: o.src.x, y: o.src.y }); }
+  addBeam(o) { const a = o.a0 ?? o.a; this.beams.push({ w: 10, close: 1, c: INK[o.src.kind] || 0, ...o, a, a0: a, x: o.src.x, y: o.src.y, t: -o.tele, len: 1200 }); this.emit('aim', { x: o.src.x, y: o.src.y }); }
   moveBeams(dt) {
     if (!this.beams.length) return; const q = this.aim;
     for (const b of this.beams) {
@@ -436,14 +439,14 @@ export class Sim {
       if (e.main) { this.bossFire(e, e.ice > 0 ? dt * 0.35 : dt); live += e.live.length; continue; }
       if (!e.em || e.ice > 0) continue;
       e.src.ex = e.x; e.src.ey = e.y; e.src.px = this.aim.x; e.src.py = this.aim.y;
-      const before = e.em.k;
+      const before = e.em.k; this.foe.ink = INK[e.kind];
       if (e.em.step(dt, e.src, this.foe)) { e.em = null; e.cd = e.elite && this.law('pack') > 1 ? 0.25 : 1.4 + this.rng(); e.open = 0; } else { live++; used.add(e.kind); }
       if (e.em ? e.em.k > before : true) e.kick = 1;
       e.warn = e.em ? clamp(1 + e.em.t / e.em.p.telegraph, 0, 1) * (e.em.t < 0 ? 1 : 0) : 0;
     }
     if (this.boss) return;
     if (this.mini) for (const e of this.mini) if (!e.dead && !e.em && e.t > 1.4 && (e.wait -= dt) <= 0 && !(e.ice > 0) && !e.jump && (e.kind !== 'kasa' || e.open) && (e.kind !== 'toad' || e.act > 1)) {
-      const list = e.rage ? ['spiral', 'lances', 'ring'] : this.law('arms') ? [...KINDS[e.kind].list, 'ressac', 'tenaille'] : KINDS[e.kind].list; e.src = { src: e, ex: e.x, ey: e.y, px: this.aim.x, py: this.aim.y, w: W, rng: this.rng }; e.em = new Emitter(patterns[list[e.seq++ % list.length]], Math.min(1.1, rank)); if (e.kind === 'toad') e.em.p.count = Math.min(3, e.em.p.count); e.wait = e.rage ? 0.7 : 1.5; this.emit('charge', { x: e.x, y: e.y });
+      const list = e.rage ? ['spiral', 'lances', 'ring'] : this.law('arms') ? [...KINDS[e.kind].list, 'ressac', 'tenaille'] : KINDS[e.kind].list; e.src = { src: e, ex: e.x, ey: e.y, px: this.aim.x, py: this.aim.y, w: W, rng: this.rng }; e.em = new Emitter(patterns[list[e.seq++ % list.length]], Math.min(1.1, rank)); if (e.kind === 'toad') e.em.p.count = Math.min(3, e.em.p.count); e.wait = e.rage ? 0.7 : 1.5; this.say(e.kind, 'charge'); this.emit('charge', { x: e.x, y: e.y, mute: 1 });
     }
     for (const e of this.enemies) {
       e.cd -= dt;
@@ -456,7 +459,7 @@ export class Sim {
   }
   bossFire(e, dt) {
     if (this.state !== 'room' || e.t < 2 || e.rush) return;
-    e.wait -= dt;
+    e.wait -= dt; this.foe.ink = INK[e.kind];
     e.live = e.live.filter(l => { Object.assign(l.s, { src: e, ex: e.x, ey: e.y, px: this.aim.x, py: this.aim.y }); return !l.em.step(dt, l.s, this.foe); });
     e.warn = 0; for (const l of e.live) if (l.em.t < 0) e.warn = 1 + l.em.t / l.em.p.telegraph;
     const room = this.rank.value > 0.75 && e.phase ? 3 : this.rank.value > 0.3 ? 2 : 1;
@@ -468,7 +471,7 @@ export class Sim {
       if (e.live.some(l => l.name === name)) { e.bag.push(e.bag.shift()); return; } if (SOLO.includes(name) && e.live.length) { e.wait = 0.25; return; }
       e.lastA = e.bag.shift();
       e.live.push({ name, s: { w: W, rng: this.rng }, em: new Emitter(patterns[name], Math.min(1, this.rank.value + e.phase * 0.06)) });
-      e.wait = [1.7, 1.6, 1.15][this.world]; this.emit('charge', { x: e.x, y: e.y });
+      e.wait = [1.7, 1.6, 1.15][this.world]; this.say(e.kind, 'charge'); this.emit('charge', { x: e.x, y: e.y, mute: 1 });
     }
   }
 
@@ -481,18 +484,18 @@ export class Sim {
     e.hp -= d; if (e.flash < -0.2) e.flash = 0.05; if (!quiet) this.emit('spark', { x: e.x, y: e.y + e.r * 0.6, k: e.kind });
     if (e.main) {
       const next = e.phase === 0 ? 0.68 : e.phase === 1 ? 0.34 : -1;
-      if (e.hp / e.max <= next) { e.phase++; e.live = []; e.seq = 0; e.wait = 2; this.beams = []; this.sweep(); this.emit('phase', { x: e.x, y: e.y });
+      if (e.hp / e.max <= next) { e.phase++; e.live = []; e.seq = 0; e.wait = 2; this.beams = []; this.sweep(); this.emit('phase', { x: e.x, y: e.y }); this.say(e.kind, 'phase');
         if (this.extreme && (e.kind === 'queen' || (e.kind === 'express' && e.phase === 2))) { e.esc = 0; e.rush = null; for (const i of e.kind === 'queen' ? [1, 2] : [0, 1]) { const o = this.add(this.W.pods, e.x, -90, { boss: e, slot: i, ext: 0, lunge: 0 }); o.hp *= 0.6; o.max = o.hp; } } }
     }
     if (e.hp <= 0) this.kill(e);
   }
   kill(e) {
-    e.dead = true; this.kills++; const K = KINDS[e.kind];
+    e.dead = true; this.kills++; const K = KINDS[e.kind]; this.foe.ink = INK[e.kind];
     this.combo += K.small || K.cover ? 1 : 3; this.comboT = 3.5; this.score += K.score * this.mult * this.bonus;
     this.emit('boom', { x: e.x, y: e.y, r: e.r, k: e.kind, elite: e.elite, rot: e.rot, pts: K.score * this.mult, vx: (e.x - e.px) * 120, vy: (e.y - e.py) * 120 });
     for (let i = 0; i < K.gems * (this.mod === 'filon' ? 2 : 1); i++) this.shard(e.x, e.y);
     if (e.elite && (this.up.rHunter || (this.law('heal') < 2 && this.rng() < 0.6))) this.shards.push({ heart: true, x: e.x, y: e.y, px: e.x, py: e.y, vx: 0, vy: -40, t: 0 });
-    if (K.fire || K.pod || K.mini) this.sweep(e.x, e.y, K.mini ? 170 : 74); if (K.mini) this.emit('phase0', { x: e.x, y: e.y });     // killing the shooter turns its nearest shots into shards
+    if (K.fire || K.pod || K.mini) this.sweep(e.x, e.y, K.mini ? 170 : 74); if (K.mini) { this.emit('phase0', { x: e.x, y: e.y }); this.say(e.kind, 'dead'); }     // killing the shooter turns its nearest shots into shards
     if (e.kind === 'rock3' || e.kind === 'rock2') {
       const k = e.kind === 'rock3' ? 'rock2' : 'rock1';
       for (const s of [-1, 1]) this.add(k, e.x + s * e.r * 0.4, e.y, { vx: s * (35 + this.rng() * 45), vy: 40 + this.rng() * 50 });
@@ -503,7 +506,7 @@ export class Sim {
     }
     if (K.hover && !e.again && !e.elite && e.kind !== 'totem') { this.grave.push({ k: e.kind, x: e.x, y: Math.max(80, e.y) }); if (this.grave.length > 4) this.grave.shift(); }
     if (e.venom > 0) for (const o of this.enemies) if (!o.dead && o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 120 + o.r) { o.venom = Math.min(8, (o.venom || 0) + e.venom * 0.8); o.vt = 3; this.emit('venom', { x: o.x, y: o.y }); }
-    if (e.main) { this.sweep(); for (const o of this.enemies) o.dead = true; this.state = 'dying'; this.beams = []; this.emit('feat', { id: ['boss', 'queen', 'express'][this.world] }); this.emit('bossDead', { x: e.x, y: e.y, last: this.room >= FINAL }); }
+    if (e.main) { this.sweep(); for (const o of this.enemies) o.dead = true; this.state = 'dying'; this.beams = []; this.emit('feat', { id: ['boss', 'queen', 'express'][this.world] }); this.emit('bossDead', { x: e.x, y: e.y, last: this.room >= FINAL }); this.say(e.kind, 'dead'); }
   }
   shard(x, y) {
     if (this.shards.length > 140) return;
@@ -642,7 +645,7 @@ export class Sim {
   }
   // the very first run: move, graze, free the dragon. Each step waits for the player.
   teach(dt) {
-    const p = this.p; this.tipT = (this.tipT || 0) - dt;
+    const p = this.p; this.tipT = (this.tipT || 0) - dt; this.foe.ink = 0;
     if (this.guide === 1) { this.moved += Math.hypot(p.x - p.px, p.y - p.py); if (this.moved > 260) { this.guide = 2; this.tipT = 0.8; this.seenG = this.grazes; this.emit('lesson'); } }
     else if (this.guide === 2) {
       if (this.tipT <= 0) { this.tipT = 1.15; this.side = -(this.side || 1); const x = p.x + (p.x < 40 ? 17 : p.x > W - 40 ? -17 : this.side * 17); this.foe.spawn(x, Math.max(-10, p.y - 420), Math.PI / 2, 175); }

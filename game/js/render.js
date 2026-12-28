@@ -91,6 +91,8 @@ export function makeScene(P, host) {
         case 'phase': this.chunks(BOSSES[sim.boss.kind].wreck, e.x, e.y, 0, 190, 22);  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; this.boom('bm' + i % 2, e.x + Math.cos(a) * 66, e.y + Math.sin(a) * 66, 0.55, i * 0.06, 1.2); } this.ring(e.x, e.y, 20, 340, 0.8, 0xffb233); this.flashOf(0.55); this.bump(0.95); break;
         case 'bossDead': for (let i = 0; i < 14; i++) { const x = e.x + (Math.random() - 0.5) * 170, y = e.y + (Math.random() - 0.5) * 170; this.boom(i % 4 === 3 ? 'bl0' : 'bm' + i % 2, x, y, 0.65, i * 0.13, 1 + (i % 3) * 0.2); } this.finale = { t: 1.9, x: e.x, y: e.y, b: BOSSES[sim.boss.kind] }; break;
         case 'raise': this.ring(e.x, e.y, 60, 8, 0.45, 0xb6ec48, 0.9); this.sparks(e.x, e.y, 16, 0xb6ec48, 160); this.zaps.push({ t: 0.14, pts: [[e.x0, e.y0], [e.x, e.y]] }); break;
+        case 'land': this.ring(e.x, e.y, 12, 150, 0.45, 0xb6ec48, 0.9); this.ring(e.x, e.y, 8, 90, 0.3, 0xffffff, 0.6); this.chunks('rock1_0', e.x, e.y + 14, 0, 150, 6); this.sparks(e.x, e.y + 10, 16, 0x9ad06a, 230); this.bump(0.6); break;
+        case 'ready': this.ring(sim.p.x, sim.p.y, 14, 110, 0.6, GLOW[sim.st.kind], 0.95); this.ring(sim.p.x, sim.p.y, 10, 70, 0.4, 0xffffff, 0.7); break;
         case 'fold': this.ring(e.x, e.y, 70, 12, 0.3, 0xffb52e, 0.8); this.sparks(e.x, e.y, 14, 0xffe85a, 220); this.bump(0.3); break;
         case 'phase0': for (let i = 0; i < 6; i++) this.boom('bm' + i % 2, e.x + (Math.random() - 0.5) * 80, e.y + (Math.random() - 0.5) * 80, 0.55, i * 0.07, 1.2); this.ring(e.x, e.y, 12, 260, 0.7, 0xffd24a); this.flashOf(0.4); this.bump(0.85); break;
         case 'lure': this.ring(e.x, e.y, 6, 44, 0.35, 0x6ef5dc, 0.8); break;
@@ -196,7 +198,7 @@ export function makeScene(P, host) {
       if (sim.lure) { const q = sim.lure, al = Math.min(1, q.t * 3) * (Math.sin(t * 50) > -0.6 ? 0.75 : 0.3); L.lure.get(sim.ship, q.x + (Math.random() < 0.06 ? 4 : 0), q.y, 0, 1, al).setFlipX(false).setTint(0x6ef5dc); this.circle(q.x, q.y, 0, 30 + Math.sin(t * 6) * 3, 0.35).setTint(0x6ef5dc); }
       const S = sim.shots, F = sim.foe, sf = 'shot_' + sim.ship, sg = GLOW[sim.ship];
       for (let i = 0; i < S.n; i++) { const x = X2(S, i, a), y = Y2(S, i, a); L.shot.get(sf, x, y); if (!this.lite && i % 2 === 0) L.shotG.get(undefined, x, y, 0, 13, 0.4).setTint(sg); }
-      for (let i = 0; i < F.n; i++) { const x = X2(F, i, a), y = Y2(F, i, a); if (this.lite < 2) L.blG.get(undefined, x, y, 0, 14, 0.62).setTint(0xff2e88); F.k[i] === 5 && F.age[i] > 0.6 ? L.bl.get('foe', x, y, 0, 1 + Math.sin(t * 30) * 0.18) : F.k[i] === 1 ? L.bl.get('spore', x, y) : F.k[i] === 2 ? L.bl.get('sickle_' + Math.floor(t * 18 + i) % 8, x, y) : L.bl.get('foe', x, y); }
+      for (let i = 0; i < F.n; i++) { const x = X2(F, i, a), y = Y2(F, i, a); if (this.lite < 2) L.blG.get(undefined, x, y, 0, 14, 0.62).setTint(INKS[this.mono ? 0 : F.c[i]]); const c = this.mono || !F.c[i] ? '' : '_i' + F.c[i]; F.k[i] === 5 && F.age[i] > 0.6 ? L.bl.get('foe' + c, x, y, 0, 1 + Math.sin(t * 30) * 0.18) : F.k[i] === 1 ? L.bl.get('spore' + c, x, y) : F.k[i] === 2 ? L.bl.get('sickle_' + Math.floor(t * 18 + i) % 8 + c, x, y) : L.bl.get('foe' + c, x, y); }
       for (const c of sim.clouds) { const q = Math.min(1, c.t, (4 - c.t) * 4 + 0.2); L.cloud.get(undefined, c.x + Math.sin(t + c.x) * 4, c.y, 0, c.r * 1.25, 0.34 * q).setTint(0x7ad41a); L.cloud.get(undefined, c.x + Math.sin(t * 1.4 + c.y) * 10, c.y + Math.cos(t * 1.7 + c.x) * 9, 0, c.r * 0.55, 0.3 * q).setTint(0xd8ff6a); }
       if (sim.ship === 'kumo' && sim.state !== 'over') for (const q of [-1, 1]) L.drone.get('drone', sim.p.x + q * 34, sim.p.y + 4 + Math.sin(t * 5 + q) * 3);
       const p = sim.p, on = sim.state !== 'over', blink = p.inv > 0 && Math.sin(t * 45) > 0.2, lean = Math.max(-1, Math.min(1, (p.tx - p.x + (p.x - p.px) * 8) * 0.03));
@@ -213,12 +215,13 @@ export function makeScene(P, host) {
     beams(sim, t) {                                  // a thin line while it aims, then the ray itself, in the colour of danger
       const r = this.rays; r.clear();
       for (const b of sim.beams) {
+        const ink = INKS[this.mono ? 0 : b.c || 0], pale = PALE[this.mono ? 0 : b.c || 0];
         const c = Math.cos(b.a), s = Math.sin(b.a), X = b.x + c * b.len, Y = b.y + s * b.len;
         if (b.t < 0) {
-          const near = 1 + b.t / b.tele; if (b.a1 !== undefined) { r.lineStyle(PX, 0xff2e88, 0.35 + 0.4 * near); for (let u = 30; u < 900; u += 26) r.lineBetween(b.x + Math.cos(b.a1) * u, b.y + Math.sin(b.a1) * u, b.x + Math.cos(b.a1) * (u + 12), b.y + Math.sin(b.a1) * (u + 12)); }
-          if (b.w > 20) { r.fillStyle(0xff2e88, (0.1 + 0.2 * near) * (Math.sin(t * 40) > 0 ? 1 : 0.55)).fillRect(b.x - b.w / 2, 0, b.w, this.H); r.lineStyle(PX, 0xff2e88, 0.7); r.lineBetween(b.x - b.w / 2, 0, b.x - b.w / 2, this.H); r.lineBetween(b.x + b.w / 2, 0, b.x + b.w / 2, this.H); continue; }
-          r.lineStyle(b.t > -0.58 ? 3 : PX, 0xff2e88, b.t > -0.58 ? (Math.sin(t * 60) > 0 ? 0.9 : 0.35) : 0.3 + near * 0.4); r.lineBetween(b.x, b.y, X, Y);
-        } else { const f = Math.min(1, b.t * 14, (b.dur - b.t) * 10), w = b.w * f; for (const [m, col, al] of b.w > 20 ? [[1.25, 0xff2e88, 0.22], [1, 0xff2e88, 0.72], [0.34, 0xffd0e4, 0.9]] : [[2.6, 0xff2e88, 0.22], [1.5, 0xff2e88, 1], [0.7, 0xffffff, 1]]) { r.lineStyle(Math.max(0.5, w * m * (1 + Math.sin(t * 70) * 0.08)), col, al); r.lineBetween(b.x, b.y, X, Y); } this.L.fxG.get(undefined, X, Y, 0, b.len < 1100 ? 30 : 1, 0.8 * f).setTint(0xff8ab8); this.L.fxG.get(undefined, b.x, b.y, 0, 24, 0.9 * f).setTint(0xffc0d8); }
+          const near = 1 + b.t / b.tele; if (b.a1 !== undefined) { r.lineStyle(PX, ink, 0.35 + 0.4 * near); for (let u = 30; u < 900; u += 26) r.lineBetween(b.x + Math.cos(b.a1) * u, b.y + Math.sin(b.a1) * u, b.x + Math.cos(b.a1) * (u + 12), b.y + Math.sin(b.a1) * (u + 12)); }
+          if (b.w > 20) { r.fillStyle(ink, (0.1 + 0.2 * near) * (Math.sin(t * 40) > 0 ? 1 : 0.55)).fillRect(b.x - b.w / 2, 0, b.w, this.H); r.lineStyle(PX, ink, 0.7); r.lineBetween(b.x - b.w / 2, 0, b.x - b.w / 2, this.H); r.lineBetween(b.x + b.w / 2, 0, b.x + b.w / 2, this.H); continue; }
+          r.lineStyle(b.t > -0.58 ? 3 : PX, ink, b.t > -0.58 ? (Math.sin(t * 60) > 0 ? 0.9 : 0.35) : 0.3 + near * 0.4); r.lineBetween(b.x, b.y, X, Y);
+        } else { const f = Math.min(1, b.t * 14, (b.dur - b.t) * 10), w = b.w * f; for (const [m, col, al] of b.w > 20 ? [[1.25, ink, 0.22], [1, ink, 0.72], [0.34, pale, 0.9]] : [[2.6, ink, 0.22], [1.5, ink, 1], [0.7, 0xffffff, 1]]) { r.lineStyle(Math.max(0.5, w * m * (1 + Math.sin(t * 70) * 0.08)), col, al); r.lineBetween(b.x, b.y, X, Y); } this.L.fxG.get(undefined, X, Y, 0, b.len < 1100 ? 30 : 1, 0.8 * f).setTint(ink); this.L.fxG.get(undefined, b.x, b.y, 0, 24, 0.9 * f).setTint(pale); }
       }
     }
     train(e, x, y, t, dt, g, paint, sim) {           // locomotive, wagons behind it, two escorts beside it
@@ -234,4 +237,5 @@ export function makeScene(P, host) {
     }
   };
 }
+export const INKS = [0xff2e88, 0x7dff2a, 0xff7414, 0xb06cff], PALE = [0xffc0d8, 0xe2ffc8, 0xffe0b8, 0xe6d4ff];
 const X2 = (s, i, a) => s.px[i] + (s.x[i] - s.px[i]) * a, Y2 = (s, i, a) => s.py[i] + (s.y[i] - s.py[i]) * a;

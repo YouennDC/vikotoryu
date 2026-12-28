@@ -6,7 +6,16 @@ for n,(a,b,c) in {'kabuto':('#8a5a1c','#ffd24a','#fff3ae'),'kumo':('#1f4b96','#6
 S['shot_hebi']=tiny(['.a.','aba','bcb','bcb','aba','.a.'],{'a':'#437f16','b':'#b6ec48','c':'#ffffff'})
 S['spore']=tiny(['..mmmmmm..','.mppmmppm.','mppppppppm','mpmpwwpmpm','mpppwwwppm','mppwwwpppm','mpmpwwpmpm','mppppppppm','.mppmmppm.','..mmmmmm..'],{'m':'#a3004f','p':'#ff2e88','w':'#ffffff'})
 si=tiny(['...mmmm...','.mmpppppm.','mppwwwwppm','mpww..wwpm','mpw....wpm','mpw....mpm','mpm.....mm','mm........'],{'m':'#a3004f','p':'#ff2e88','w':'#ffffff'})
-for i in range(8): S[f'sickle_{i}']=rot(si,i*45,16); OUT='/home/claude/vikotoryu/img'; os.makedirs(OUT,exist_ok=True)
+for i in range(8): S[f'sickle_{i}']=rot(si,i*45,16);
+# four families of enemies, four inks; all keep a dark ring and a white heart
+INK=[None,('#1d5200','#7dff2a'),('#7a2400','#ff7414'),('#3d1592','#b06cff')]
+def ink(im,c):
+    a=np.array(im.convert('RGBA')); 
+    for o,n in(('#a3004f',c[0]),('#ff2e88',c[1])): m=(np.abs(a[...,:3].astype(int)-hx(o)).sum(-1)<40)&(a[...,3]>0); a[m,:3]=hx(n)
+    return Image.fromarray(a)
+for q in(1,2,3):
+    for n in['foe','spore']+[f'sickle_{i}' for i in range(8)]: S[f'{n}_i{q}']=ink(S[n],INK[q])
+OUT='/home/claude/vikotoryu/img'; os.makedirs(OUT,exist_ok=True)
 FONT={'0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001011001111','4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001010010010','8':'111101111101111','9':'111101111001111'}
 for c,b in FONT.items():
     a=np.zeros((7,5,4),np.uint8)

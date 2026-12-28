@@ -22,6 +22,7 @@ export class Bullets {
     this.x[i] = this.px[i] = x; this.y[i] = this.py[i] = y;
     this.vx[i] = Math.cos(angle) * speed; this.vy[i] = Math.sin(angle) * speed; this.r[i] = r;
     for (let q = 7; q < this.keys.length; q++) this[this.keys[q]][i] = 0;          // slots are reused: forget the last shot
+    if (this.c) this.c[i] = this.ink || 0;
     return i;
   }
   remove(i) {                                       // swap with the last: no holes, no splice

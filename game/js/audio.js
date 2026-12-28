@@ -109,5 +109,52 @@ export class Audio {
       case 'win': [69, 73, 76, 81, 85, 88].forEach((m, i) => T('square', N(m), N(m), t + i * 0.12, 0.7, 0.1, S, { cut: 3400 })); break;
     }
   }
+  // ---------- voices: every boss and every duel has its own throat ----------
+  voice(k, a) {
+    const c = this.ctx; if (!c || this.quiet || c.state !== 'running') return; const t = c.currentTime, id = k + a; if (t - (this.last[id] || -1) < ({ gun: 0.06, clack: 0.3, rush: 0.12, whirl: 0.3 }[a] || 0.12)) return; this.last[id] = t;
+    const S = this.sfx, r = 1 + (Math.random() - 0.5) * 0.1, T = (...q) => this.tone(...q), H = (...q) => this.hiss(...q);
+    const croak = (at, f, l, v) => { for (let i = 0; i < l; i++) T('sawtooth', f * (1 + i * 0.012), f * 0.72, at + i * 0.034, 0.03, v, S, { cut: 760, cut1: 320, q: 8 }); };      // a rattle of short pulses
+    const growl = (at, f, d, v) => { for (const q of [1, 1.013, 1.5]) T('sawtooth', f * q, f * q * 0.6, at, d, v, S, { a: 0.05, cut: 900, cut1: 200, q: 6 }); H(at, d, v * 0.7, S, 'bandpass', 500, 160, 1.2); };
+    const glass = (at, n, v) => n.forEach((m, i) => { T('sine', N(m), N(m), at + i * 0.05, 0.5, v, S); T('sine', N(m) * 2.76, N(m) * 2.76, at + i * 0.05, 0.22, v * 0.4, S); });
+    const metal = (at, v) => { for (const f of [410, 623, 911, 1370]) T('square', f * r, f * r * 0.98, at, 0.16, v, S, { cut: 3200, cut1: 600 }); H(at, 0.07, v * 3, S, 'highpass', 4200, 2500); };
+    switch (id) {
+      // Kaeru, the toad
+      case 'toadin': croak(t, 92, 14, 0.42); croak(t + 0.72, 74, 18, 0.5); this.dip(0.5); break;
+      case 'toadup': T('sine', 120, 520, t, 0.24, 0.42, S); T('triangle', 90, 340, t, 0.2, 0.25, S); croak(t, 130, 4, 0.25); break;
+      case 'toadland': T('sine', 96, 26, t, 0.5, 0.95, S); H(t, 0.32, 0.75, S, 'lowpass', 620, 60); H(t + 0.03, 0.28, 0.36, S, 'bandpass', 1500, 380, 1.6); for (let i = 0; i < 4; i++) T('sine', 420 + i * 130, 900 + i * 160, t + 0.12 + i * 0.05, 0.05, 0.12, S); this.dip(0.25); break;
+      case 'toadcharge': croak(t, 108 * r, 7, 0.36); break;
+      case 'toaddead': croak(t, 100, 20, 0.5); T('sawtooth', 190, 40, t + 0.3, 0.9, 0.4, S, { cut: 900, cut1: 160, q: 7 }); break;
+      // Kagami, the twins
+      case 'twinin': glass(t, [84, 88, 91, 96], 0.16); glass(t + 0.4, [96, 91, 88, 84], 0.16); break;
+      case 'twincharge': glass(t, [88 + Math.floor(Math.random() * 3) * 3, 95], 0.1); break;
+      case 'twinrage': H(t, 0.5, 0.5, S, 'highpass', 5200, 1800); glass(t, [97, 93, 90, 85, 79], 0.2); T('sawtooth', 1500, 240, t, 0.7, 0.22, S, { cut: 4200, cut1: 500, q: 8 }); this.dip(0.4); break;
+      case 'twindead': H(t, 0.4, 0.5, S, 'highpass', 6000, 2400); for (let i = 0; i < 7; i++) T('sine', 3600 - i * 330, 2500 - i * 260, t + i * 0.045, 0.16, 0.11, S); break;
+      // Karakasa, the umbrella
+      case 'kasain': for (let i = 0; i < 5; i++) metal(t + i * i * 0.022, 0.07 + i * 0.012); H(t + 0.5, 0.35, 0.42, S, 'highpass', 1500, 5400); break;
+      case 'kasawhirl': H(t, 0.32, 0.15, S, 'bandpass', 700, 1700, 3); break;
+      case 'kasadive': T('sawtooth', 1700, 210, t, 0.5, 0.26, S, { cut: 3800, cut1: 500, q: 7 }); H(t, 0.5, 0.32, S, 'bandpass', 3600, 600, 1.4); break;
+      case 'kasacharge': metal(t, 0.06); T('triangle', 660, 990, t, 0.2, 0.16, S); break;
+      case 'kasadead': for (let i = 0; i < 6; i++) metal(t + i * 0.09, 0.09 - i * 0.01); H(t, 0.7, 0.4, S, 'bandpass', 2600, 300, 1); break;
+      // the station: a great cold machine
+      case 'bossin': T('sawtooth', 40, 88, t, 1.7, 0.42, S, { a: 0.5, cut: 200, cut1: 1100, q: 9 }); T('sawtooth', 40.7, 89, t, 1.7, 0.36, S, { a: 0.5, cut: 200, cut1: 900, q: 9 }); metal(t + 1.55, 0.12); T('sine', 70, 34, t + 1.55, 0.6, 0.7, S); break;
+      case 'bosscharge': T('square', 150, 460, t, 0.34, 0.1, S, { cut: 700, cut1: 2300, q: 8, a: 0.05 }); H(t, 0.3, 0.12, S, 'bandpass', 400, 2200, 3); break;
+      case 'bossphase': for (const f of [311, 233]) for (let i = 0; i < 3; i++) T('square', f, f, t + 0.35 + i * 0.4 + (f === 233 ? 0.2 : 0), 0.18, 0.13, S, { cut: 1500 }); metal(t, 0.14); break;
+      case 'bossdead': T('sawtooth', 240, 22, t + 0.4, 2.2, 0.5, S, { cut: 1600, cut1: 90, q: 6 }); break;
+      // Dokubana, the queen: breath, sap and teeth
+      case 'queenin': growl(t, 78, 1.3, 0.26); H(t + 0.2, 1.1, 0.34, S, 'bandpass', 900, 2600, 2); this.dip(0.6); break;
+      case 'queencharge': H(t, 0.36, 0.3, S, 'bandpass', 700, 2300, 3.5); T('sine', 240, 170, t, 0.3, 0.2, S); break;
+      case 'queenphase': growl(t, 118, 1, 0.32); T('sawtooth', 780, 190, t, 0.8, 0.22, S, { cut: 2600, cut1: 500, q: 9 }); break;
+      case 'queendead': growl(t, 130, 1.9, 0.34); T('sine', 520, 60, t + 0.3, 1.6, 0.32, S); break;
+      case 'snapperbite': H(t, 0.09, 0.5, S, 'highpass', 2600, 1200); T('square', 190, 70, t, 0.1, 0.32, S, { cut: 1400 }); T('square', 230, 90, t + 0.07, 0.07, 0.24, S, { cut: 1600 }); break;
+      // Tetsuja, the express
+      case 'expressin': for (const f of [208, 247, 311, 370]) T('sawtooth', f, f * 0.985, t, 1.25, 0.1, S, { cut: 1700, a: 0.05 }); for (let i = 0; i < 6; i++) H(t + 0.5 + i * 0.16, 0.09, 0.3, S, 'lowpass', 900, 200); this.dip(0.5); break;
+      case 'expressclack': for (const d of [0, 0.09]) { H(t + d, 0.035, 0.16, S, 'bandpass', 1900, 1100, 2); T('sine', 105, 60, t + d, 0.05, 0.2, S); } break;
+      case 'expressrush': H(t, 0.17, 0.5, S, 'lowpass', 700, 130); T('sine', 74, 44, t, 0.14, 0.55, S); break;
+      case 'expresscharge': H(t, 0.4, 0.26, S, 'highpass', 3000, 6200); T('sawtooth', 130, 260, t, 0.32, 0.14, S, { cut: 800, cut1: 1700, q: 6 }); break;
+      case 'expressphase': T('sawtooth', 2700, 1500, t, 0.8, 0.11, S, { cut: 5200, q: 10 }); T('sawtooth', 2760, 1470, t, 0.8, 0.09, S, { cut: 5200, q: 10 }); metal(t, 0.15); metal(t + 0.22, 0.11); break;
+      case 'expressdead': T('sawtooth', 2400, 300, t, 1.8, 0.12, S, { cut: 4600, cut1: 400, q: 9 }); for (let i = 0; i < 9; i++) metal(t + 0.3 + i * 0.17, 0.1 - i * 0.008); break;
+      case 'affutgun': H(t, 0.07, 0.3, S, 'bandpass', 1300, 380, 1); T('square', 260, 90, t, 0.07, 0.16, S, { cut: 1500 }); break;
+    }
+  }
   dip(s) { const g = this.duck.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(0.25, t); g.linearRampToValueAtTime(1, t + s); }
 }
