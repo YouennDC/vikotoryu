@@ -72,7 +72,7 @@ export function stats(up, hp, ship = 'hayabusa') {
   };
 }
 
-export function drawCards(up, rng) {                // two for the ship, one for the dragon, always
+export function drawCards(up, rng, less = 0) {                // two for the ship, one for the dragon, always
   const pick = (pool, n) => {
     const free = pool.filter(u => (up[u.id] || 0) < u.max), out = [];
     while (out.length < n && free.length) out.push(free.splice(Math.floor(rng() * free.length), 1)[0].id);
@@ -82,6 +82,7 @@ export function drawCards(up, rng) {                // two for the ship, one for
   if (melt.length && ship.length) ship[0] = melt[Math.floor(rng() * melt.length)].id;
   const out = ulti.length ? [...ship, ...ulti] : pick(UPGRADES, 3);
   if (up.rLuck) { const more = pick(UPGRADES.filter(u => !out.includes(u.id)), 1); out.splice(1, 0, ...more); }
+  if (less) out.splice(1, 1);
   return out;
 }
 export function drawRares(up, rng, ship) {

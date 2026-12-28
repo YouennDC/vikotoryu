@@ -1,6 +1,6 @@
 import {Sim,LEVELS} from './js/sim.js';import {Pilot,SKILL} from './js/pilot.js';import {STEP} from './js/bullets.js';
 const [,,N='20',lvs='normal',ships='hayabusa',sk='joueur,habitue,bon',from='0',to='0',dg='0']=process.argv,av=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
-for(const lv of lvs.split(','))for(const ship of ships.split(','))for(const k of sk.split(',')){const R=[];for(let i=1;i<=+N;i++){const s=new Sim({seed:i*17,level:lv,ship,H:700,world:+from,danger:+dg});const p=new Pilot(s,k,i);let boss=0;
+for(const lv of lvs.split(','))for(const ship of ships.split(','))for(const k of sk.split(',')){const R=[];for(let i=1;i<=+N;i++){const s=new Sim({seed:i*17,level:lv,ship,H:700,world:+from,pact:dg[0]=='{'?JSON.parse(dg):{}});const p=new Pilot(s,k,i);let boss=0;
  while((s.state=='room'||s.state=='choice'||s.state=='route'||(s.state=='dying'&&s.world<+to))&&s.t<2400){if(s.state=='dying'){s.nextWorld();boss=0;continue}if(s.state=='route'){s.takeRoute(p.route());continue}if(s.state=='choice'){s.choose(p.pick());continue}p.step();s.step(STEP);s.ev.length=0;if(s.boss&&!boss)boss=s.t;if(!Number.isFinite(s.p.x+s.score+s.charge+s.hp))throw new Error('NaN')}
  R.push({win:s.state=='dying',t:s.t,h:s.hits.length,room:s.room,rank:s.rank.value,u:s.ultis,g:s.gems,b:boss?s.t-boss:0,by:s.hits.map(h=>h[2])})}
  const w=R.filter(r=>r.win),by={};R.forEach(r=>r.by.forEach(b=>by[b]=(by[b]||0)+1));const rm=Array(21).fill(0);R.filter(r=>!r.win).forEach(r=>rm[r.room]++);

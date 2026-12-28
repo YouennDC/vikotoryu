@@ -12,7 +12,7 @@ export class Pilot {
   pick() { const s = this.s; return s.hp <= 2 && !s.picks ? 'repair' : s.cards[Math.floor(this.g() * s.cards.length)]; }
   step() {
     const { s, K, g } = this, b = s.foe, p = s.p;
-    this.snaps.push([b.n, b.x.slice(0, b.n), b.y.slice(0, b.n), b.vx.slice(0, b.n), b.vy.slice(0, b.n), s.enemies.filter(e => e.size !== 0).map(e => [e.x, e.y, (e.x - e.px) / STEP, (e.y - e.py) / STEP, e.r])]); if (this.snaps.length > 60) this.snaps.shift();
+    this.snaps.push([b.n, b.x.slice(0, b.n), b.y.slice(0, b.n), b.vx.slice(0, b.n), b.vy.slice(0, b.n), s.enemies.filter(e => e.size !== 0 && !e.ghost).map(e => [e.x, e.y, (e.x - e.px) / STEP, (e.y - e.py) / STEP, e.r])]); if (this.snaps.length > 60) this.snaps.shift();
     this.th -= STEP;
     if (this.th <= 0) {
       this.th = K.think; const [n, X, Y, VX, VY, E] = this.snaps[Math.max(0, this.snaps.length - 1 - Math.round(K.react / STEP))]; let best = -1e9, ax = W / 2, bx = 0, by = 0;
@@ -23,6 +23,7 @@ export class Pilot {
         for (let i = 0; i < n; i++) chk(X[i], Y[i], VX[i], VY[i], 4); for (const e of E) chk(...e);
         const ex = p.x + cx * 0.5, ey = p.y + cy * 0.5; let sc = Math.min(min, 24) * 10 - (Math.abs(ex - ax) * 0.35 + Math.abs(ey - s.H * (s.ship === 'kabuto' ? 0.6 : 0.76)) * 0.15) - Math.hypot(cx - this.vx, cy - this.vy) * 0.03;
         for (const e of s.enemies) if ((e.kind === 'comet' || (e.kind === 'kasa' && !e.open)) && (e.tele || e.vy > 0) && e.y < p.y && Math.abs(ex - e.x) < (e.kind === 'kasa' ? 42 : 34)) sc -= 120;      // the dive is announced: a person steps aside
+        for (const e of s.enemies) if (e.kind === 'rodeur' && !e.leg && (e.act > K.react) && e.y > p.y - 40 && Math.abs(ex - e.x) < 40) sc -= 220 - Math.abs(ex - e.x) + ((ex - e.x) * (p.x - e.x || 1) < 0 ? 60 : 0);
         for (const e of s.mini || []) if (e.jump && !e.dead && Math.hypot(ex - e.x1, ey - e.y1) < 62) sc -= 260 - Math.hypot(ex - e.x1, ey - e.y1);
         const K2 = s.mini?.[0]; if (K2?.kind === 'kasa' && !K2.dead && !K2.open && (K2.tele || K2.vy > 0) && (ex - K2.x) * (p.x - K2.x || 1) < 0) sc -= 90;      // pick a side and stick to it
         for (const e of s.beams) {                              // the line is drawn on screen: leave it, and never cross a live ray

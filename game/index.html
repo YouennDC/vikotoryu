@@ -134,6 +134,11 @@ button:focus-visible,input:focus-visible{outline:3px solid #6ef5dc;outline-offse
   #recap{background:var(--night);z-index:7}#recap h2{font-size:30px;text-align:center}
   #ult.ready .bg{stroke:#a8741c}
   .card.rare{background:linear-gradient(#0c4a52,#0a2036)}.card.rare b{color:#6ef5dc}#cards.four .card{min-height:92px;padding:15px 18px 18px}#cards.four .card em{margin-top:5px}#cards.four{gap:7px}
+  #pact{background:linear-gradient(#0a0610e8,#1a0608f2)}#pact h2{font-size:30px;text-align:center}#pact .load{margin:12px 0}
+  .pc{display:grid;grid-template-columns:122px minmax(0,1fr);gap:14px;align-items:center;margin-top:12px}.pc>div:first-child{text-align:center;padding:10px 4px 8px;background:#5a1210;box-shadow:0 0 0 2px var(--night),0 0 0 4px var(--red)}.pc b{display:block;font-weight:400;font-size:34px;line-height:1.15;color:#ffe794}.pc small{font-size:9px;display:block}.pc p{line-height:1.02;font-size:20px;margin-top:9px}
+  #pcCells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#pcCells i{font-style:normal;text-align:center;padding:7px 0 5px;background:#2a1420;color:#a88}#pcCells i.on{background:linear-gradient(#b6ec48,#437f16);color:#0d1f0a}
+  .clause{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;width:100%;text-align:left;padding:11px 12px 10px;margin-bottom:8px;background:#160a18;box-shadow:inset 0 0 0 2px #4b2a3a}.clause.on{background:#451012;box-shadow:inset 0 0 0 2px var(--orange)}.clause b{font-weight:400;font-size:11px;color:#d9b9a8}.clause.on b{color:var(--gold)}.clause span{grid-column:1/-1;line-height:1;font-size:19px;color:#c9aea4}.clause.on span{color:var(--ink)}
+  .clause em{display:flex;gap:4px;font:normal 10px/1 Arcade,monospace}.clause em i{font-style:normal}.clause em i{width:20px;height:18px;display:grid;place-items:center;padding-top:2px;background:#2a1420;color:#a88}.clause em i.on{background:linear-gradient(var(--gold),var(--orange));color:#2a0d02}
   .mix{position:relative;display:block}.mix>*{position:absolute;left:0;top:0}.mix>:last-child{left:auto;top:auto;right:0;bottom:0}.own.off{opacity:.62}
   .card.fusion{background:linear-gradient(#7a4a08,#4a1f06)}.card.fusion b{color:#fff3ae}.card .opens{color:#b6ec48;font-size:19px}
   #route h2{margin-top:auto;font-size:34px}#roads{display:grid;gap:14px;margin:20px 0 auto}
@@ -148,6 +153,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #6ef5dc;outline-offse
   </style>
   <section class="screen veil" id="choice" hidden><h2 class="mono" id="choiceT">Choisis</h2><p id="choiceSub"></p><div id="cards"></div><div class="row" id="under"><button class="alt" id="repair"><i class="ic"></i><span>REPARER 2</span></button><button class="alt" id="seeCards">MES CARTES</button></div></section>
   <section class="screen veil" id="route" hidden><h2 class="mono">En route</h2><p id="routeSub"></p><div id="roads"></div></section>
+  <section class="screen" id="pact" hidden><h2 class="mono">Le pacte</h2>
+    <div class="pc"><div class="ar"><small>DANGER</small><b id="pcHeat">0</b><small id="pcGain"></small></div><div><div id="pcCells" class="ar"></div><p id="pcNext"></p></div></div>
+    <div id="pcList" class="load"></div><div class="foot"><button class="coin" id="pcBack">SIGNER</button><button class="alt" id="pcNone">TOUT RETIRER</button></div></section>
   <section class="screen" id="daily" hidden><h2 class="mono" id="dyDate"></h2><img id="dyImg" alt=""><h3 class="mono" id="dyName"></h3><p class="ar" id="dyWorld"></p><p id="dyTrait"></p><p id="dyWhat">Un vaisseau prêté, un univers, les mêmes salles et les mêmes cartes pour tout le monde. Il change chaque nuit.</p>
     <dl class="stats ar" id="dyBest"></dl><textarea id="dyT" readonly aria-label="Texte à partager" hidden></textarea><div class="foot"><button class="coin" id="dyGo">RELEVER LE DEFI</button><button class="alt" id="dyShare" hidden></button><button class="alt" id="dyBack">RETOUR</button></div></section>
   <section class="screen" id="fin" hidden><h2 class="mono">Fin</h2><p id="finT"></p><button class="coin" id="finGo">VOIR LE BILAN</button></section>

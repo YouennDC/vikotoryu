@@ -122,6 +122,22 @@ export const patterns = {
       if (k) b.spawn(s.ex, s.ey + 40, aim(s), p.speed);
     },
   },
+  tenaille: {                                       // danger only: two arms that bend back toward you
+    base: { n: 4, speed: 150, every: 0.85, count: 4, telegraph: 0.6 },
+    emit(p, k, s, b) { const a = aim(s); for (const q of [-1, 1]) for (let i = 0; i < p.n; i++) { const j = b.spawn(s.ex, s.ey, a + q * (0.42 + i * 0.17), p.speed); if (j >= 0) { b.k[j] = 4; b.sd[j] = -q * (0.36 + i * 0.15); } } },
+  },
+  ressac: {                                         // danger only: a ring that stops, thinks, then comes for you
+    base: { n: 11, speed: 190, every: 1.7, count: 3, telegraph: 0.6 },
+    emit(p, k, s, b) { for (let i = 0; i < p.n; i++) { const j = b.spawn(s.ex, s.ey, (i + (k % 2) / 2) / p.n * TAU, p.speed); if (j >= 0) { b.k[j] = 5; b.rg[j] = p.speed * 0.86; b.sd[j] = i * 0.035; } } },
+  },
+  rosace: {                                         // danger only: two small spirals, one each way
+    base: { n: 2, speed: 100, every: 0.24, count: 20, telegraph: 0.6 },
+    emit(p, k, s, b) { for (let i = 0; i < p.n; i++) for (const q of [1, -1]) b.spawn(s.ex, s.ey, q * k * 0.21 + (i + (q < 0 ? 0.5 : 0)) / p.n * TAU, p.speed); },
+  },
+  fourche: {                                        // danger only: two rays on either side, then one down the middle
+    base: { n: 1, speed: 100, every: 1.75, count: 3, telegraph: 0.2 },
+    emit(p, k, s, b) { const a = aim(s); for (const q of k % 2 ? [0] : [-0.15, 0.15]) b.beam?.({ src: s.src, a: a + q, tele: 1, dur: 0.45, track: k % 2 }); },
+  },
   curtain: {                                        // a wall with one door, never far from the last door
     base: { n: 13, speed: 120, every: 1.5, count: 4, telegraph: 0.7, door: 78, maxShift: 110 },
     emit(p, k, s, b) {
@@ -134,6 +150,9 @@ export const patterns = {
     },
   },
 };
+
+// what an enemy does once it has a master
+export const EVO = { fan: 'tenaille', scatter: 'tenaille', verrou: 'tenaille', ring: 'ressac', bloom: 'ressac', helice: 'ressac', spiral: 'rosace', croix: 'rosace', curtain: 'grille', rayon: 'fourche' };
 
 export class Emitter {
   constructor(pattern, rank) {

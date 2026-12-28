@@ -81,6 +81,7 @@ export class Audio {
       case 'aim': T('sine', 1900, 2500, t, 0.12, 0.07, S); break;
       case 'beam': T('sawtooth', 1400, 180, t, 0.42, 0.22, S, { cut: 5200, cut1: 700, q: 6 }); H(t, 0.3, 0.28, S, 'bandpass', 3600, 900, 1.5); break;
       case 'horn': for (const f of [233, 277, 349]) T('sawtooth', f, f * 0.97, t, 0.9, 0.13, S, { cut: 1500, a: 0.03 }); H(t, 0.9, 0.5, S, 'lowpass', 700, 120); break;
+      case 'raise': T('triangle', 220, 880, t, 0.5, 0.22, S); T('sine', 110, 440, t, 0.5, 0.25, S); break;
       case 'fold': H(t, 0.22, 0.4, S, 'highpass', 1800, 5200); T('square', 320, 900, t, 0.14, 0.12, S, { cut: 2400 }); break;
       case 'lure': T('sine', 1300, 700, t, 0.16, 0.08, S); T('sine', 1950, 1050, t + 0.03, 0.16, 0.05, S); break;
       case 'blast': H(t, 0.16, 0.26, S, 'lowpass', 1500, 120); T('sine', 150, 50, t, 0.14, 0.24, S); break;
