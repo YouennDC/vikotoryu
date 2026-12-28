@@ -21,6 +21,13 @@ export const MODES = {
     grow: at => 1 + at * 0.3 + Math.max(0, at - 8) ** 2 * 0.06, floor: at => at * 0.045, size: at => Math.min(9, 5 + Math.floor(at * 0.45)), creep: at => 9 + Math.min(12, at * 0.8),
   },
 };
+// the arena: nothing but duels and bosses, one after the other. After the sixth fight the repainted machines take over, and it never ends.
+MODES.arene = {
+  id: 'arene', name: 'Arène', goal: '', picks: 2, gear: 5,
+  rules: ['Six combats : les trois duels et les trois boss, sans salle entre eux.', 'Après chaque combat, prends un trophée et une carte. Un boss vaincu répare aussi un point de coque.', 'Au septième combat, les variantes de Kuroda entrent en scène, plus coriaces.', 'Compte combien de combats tu gagnes d’affilée.'],
+  course: at => ({ r: Math.floor(at % 6 / 2) * 7 + (at % 2 ? 6 : 3), goal: '', duel: at % 2 === 0, only: 1 }), forever: true,
+  grow: at => (1 + (at % 2 ? 1.08 : 0.54) + [0, 1.25, 3.2][Math.floor(at % 6 / 2)]) * 0.95 * 2.6 ** Math.floor(at / 6), floor: at => 0.02 + at * 0.06,
+};
 // ---------- the story: nine chapters. l is how many cards are lent, on top of two of your own ----------
 const S = 'sauver', G = 'garder';
 export const STORY = [

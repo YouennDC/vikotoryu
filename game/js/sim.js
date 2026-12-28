@@ -129,10 +129,10 @@ export function rngOf(a) {
 }
 
 export class Sim {
-  constructor({ H = 780, seed = 1, level = 'normal', adaptive = true, rank = 0.25, help = 0, ship = 'hayabusa', world = 0, save = null, daily = null, pact = {}, guide = 0, mode = null, ch = 0, kit = {}, drill = false } = {}) {
+  constructor({ H = 780, seed = 1, level = 'normal', adaptive = true, rank = 0.25, help = 0, ship = 'hayabusa', world = 0, save = null, daily = null, pact = {}, guide = 0, mode = null, ch = 0, kit = {}, drill = false, remix = 0 } = {}) {
     const L = LEVELS[level], q = this.q = mode ? missionOf(mode, ch) : null; if (q) { seed = q.seed || seed; world = Math.floor(q.course(0).r / 7); }
     if (save) ship = save.ship;
-    Object.assign(this, { L, ship, H, seed, level, adaptive, t: 0, ev: [], state: 'room', cards: null, daily, pact, grave: [], guide, moved: 0, mod: 'libre', left: [], extra: 0, dealt: 0, beams: [], lure: null, lureCd: 2, mini: null, rare: false, kit, rolls: kit.relance || 0, drill: null });
+    Object.assign(this, { L, ship, H, seed, level, adaptive, t: 0, ev: [], state: 'room', cards: null, daily, pact, grave: [], guide, moved: 0, mod: 'libre', left: [], extra: 0, dealt: 0, beams: [], lure: null, lureCd: 2, mini: null, rare: false, remix, kit, rolls: kit.relance || 0, drill: null });
     this.rng = rngOf(seed);
     this.rank = new Rank({ ...L, start: clamp(rank, L.min, L.max) });
     this.up = {}; this.score = 0; this.combo = 0; this.comboT = 0; this.kills = 0; this.grazes = 0; this.ultis = 0; this.hits = [];
@@ -143,7 +143,7 @@ export class Sim {
       while (p.length < 6) p.push(names.splice(Math.floor(r() * names.length), 1)[0]);
       this.plan.push(...p, 'boss'); this.left[n] = names[0];
     });
-    if (save) for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt', 'met', 'kit', 'rolls']) if (save[k] !== undefined) this[k] = save[k];
+    if (save) for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt', 'met', 'kit', 'rolls', 'remix']) if (save[k] !== undefined) this[k] = save[k];
     if (save) this.rank.value = save.rank;
     this.shots = new Bullets(500, ['d', 'pc', 'last', 'life', 'w']); this.foe = new Bullets(1200, ['gz', 'k', 'age', 'a0', 'rg', 'sd', 'c']); this.foe.beam = o => this.addBeam(o);
     this.p = { x: W / 2, y: H * 0.78, px: W / 2, py: H * 0.78, tx: W / 2, ty: H * 0.78, inv: 1.5, fire: 0, mis: 0, phase: 0, orbA: 0, orbCd: [0, 0] };
@@ -160,7 +160,7 @@ export class Sim {
   get step7() { return this.room % 7; }
   get sky() { return this.W.sky?.[this.plan[this.room]] ?? this.room; }
   get depth() { return this.q?.endless ? this.at * 1.6 : this.room; }
-  get alt() { return !!this.q && (this.q.id === 'histoire' || (this.q.endless && this.at > 8)); }      // the repainted machines
+  get alt() { return this.q ? this.q.id === 'histoire' || (this.q.endless && this.at > 8) || (this.q.forever && this.at > 5) : !!this.remix && rngOf(this.seed * 3 + this.world * 71)() < 0.5; }      // the repainted machines
   get bossName() { return this.alt ? ALT[this.W.boss].name : this.W.bossName; }
   get miniName() { return this.alt ? ALT[this.W.mini[0]].name : this.W.miniName; }
   law(id) { return this.pact[id] || 0; }
@@ -182,7 +182,7 @@ export class Sim {
   emit(t, o = {}) { if (this.drill?.c) this.drill.c[t] = (this.drill.c[t] || 0) + 1; if (this.ev.length < 400) this.ev.push({ t, ...o }); }
   snapshot() {
     const o = { v: 2, ship: this.ship, seed: this.seed, level: this.level, adaptive: this.adaptive, rank: this.rank.value };
-    for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt', 'met', 'kit', 'rolls']) o[k] = structuredClone(this[k]);
+    for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt', 'met', 'kit', 'rolls', 'remix']) o[k] = structuredClone(this[k]);
     return o;
   }
 
@@ -207,7 +207,7 @@ export class Sim {
     this.emit('room', { name: R.name });
   }
   missionRoom(q, c, R) {
-    const g = this.rng;
+    const g = this.rng; if (c.only) { this.waves = [['@']]; this.waveT = 1.2; return this.emit('room', { name: this.miniName, fight: 1 }); }
     if (c.goal === 'garder') { const L = SIEGE[this.world], n = c.duel ? 3 : q.size(this.at), hard = Math.min(L.length - 6, Math.floor(this.at * 0.8)); let last = -1; this.waves = Array.from({ length: n }, () => { let i; do i = Math.floor(g() * (6 + hard)); while (i === last); last = i; return L[i].split(' '); }); this.creep = q.creep(this.at); }
     else if (c.goal === 'sauver') { this.waves = this.waves.slice(0, 6); if (q.ch >= 0) this.waves.push(this.W.extra[Math.floor(g() * this.W.extra.length)].split(' ')); this.souls0 = q.souls(this.at); }
     else { this.waves.length = Math.min(this.waves.length, c.duel ? 4 : 8); while (!c.duel && this.waves.length < 8) this.waves.push(this.W.extra[Math.floor(g() * this.W.extra.length)].split(' ')); }
@@ -259,6 +259,12 @@ export class Sim {
     for (let i = 0; i < 4; i++) this.add(w.pods, W / 2, -90, { alt: this.alt, boss: b, slot: i, ext: 0, lunge: 0 });
   }
   nextWorld() { this.boss = null; this.beams = []; this.enemies = []; this.dragons = []; this.missiles = []; this.shots.n = 0; this.foe.n = 0; this.shards = []; this.hp = this.law('heal') > 2 ? Math.min(this.maxHp, this.hp + 2) : this.maxHp; this.restat(); this.charge = Math.max(this.charge, this.ember); this.rare = true; this.mini = null; this.deal(); }
+  nextFight() { this.boss = null; this.beams = []; this.enemies = []; this.dragons = []; this.missiles = []; this.shots.n = 0; this.foe.n = 0; this.shards = []; this.mini = null; this.rare = true; this.extra = 1; this.restat(); this.deal(); }      // the arena
+  strike(k) {                                                   // in 1 vs 1, the other pilot's dragon sends something over
+    if (this.state !== 'room' || this.clearT || this.sup?.ask && this.sup.st === 'on') return false;
+    if (k === 0) for (let i = 0; i < 3; i++) this.add('comet', 70 + i * 110, -40 - i * 36); else if (k === 1) { this.group(this.W.swarm); this.group(this.W.swarm); } else for (const x of [100, 260]) this.add('spectre', x, 150);
+    return true;
+  }
   choose(id) {                                                  // a card, or 'repair' in place of a card
     if (id === 'repair') { this.hp = Math.min(this.maxHp, this.hp + this.mend); if (this.q) this.wall = Math.min(this.wallMax, this.wall + Math.round(this.wallMax * 0.3)); }
     else { this.up[id] = (this.up[id] || 0) + 1; if (id === 'hull') { this.maxHp++; this.hp++; } if (id === 'rGlass') { this.maxHp = Math.max(1, this.maxHp - 1); this.hp = Math.min(this.hp, this.maxHp); } }
@@ -785,7 +791,7 @@ export class Sim {
     } else if (!this.enemies.length && !(this.due > 0)) {
       if (!this.clearT) { this.clearT = 0.001; this.sweep(); this.emit('clear'); }
       this.clearT += dt;
-      if (this.clearT > (this.goal === 'sauver' ? 2.6 : 1.7)) { if (this.q) { if (!this.q.course(this.at + 1)) return this.win(); this.restat(); return this.deal(); } if (this.step7 >= 2 && !this.roomHits) this.emit('feat', { id: 'flawless' }); this.restat(); if (this.mod === 'abri') { this.hp = Math.min(this.maxHp, this.hp + 1); return this.advance(); } if (this.mod === 'traque') this.extra = 1; this.deal(); }
+      if (this.clearT > (this.goal === 'sauver' ? 2.6 : 1.7)) { if (this.q) { if (this.q.forever) return this.nextFight(); if (!this.q.course(this.at + 1)) return this.win(); this.restat(); return this.deal(); } if (this.step7 >= 2 && !this.roomHits) this.emit('feat', { id: 'flawless' }); this.restat(); if (this.mod === 'abri') { this.hp = Math.min(this.maxHp, this.hp + 1); return this.advance(); } if (this.mod === 'traque') this.extra = 1; this.deal(); }
     }
   }
 }

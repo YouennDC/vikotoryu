@@ -20,6 +20,14 @@ export function decode(text) {                       // a match, or 'none' (no c
     if (!int(seed, 1, 1e9 + 1) || !SHIPS[ORDER[ship]] || !int(world, 0, 2) || !LV[level] || !A || (b && !B)) return 'cut'; return { seed, ship: ORDER[ship], world, level: LV[level], v: int(v, 1, 9999) ? v : 0, a: A, b: B };
   } catch { return 'cut'; }
 }
+// evening the odds: the harder level is worth more, and the handicap follows the last three matches between the two
+export const WORTH = { facile: 1, normal: 1.25, difficile: 1.6 };
+const raw = r => r.raw ?? r.score;
+export function edge(list, x, y) {                   // [factor for x, factor for y], one of them is 1
+  let g = 0, c = 0; for (const m of list) { if (!m.b || c > 2) continue; const ab = same(m.a.n, x) && same(m.b.n, y), ba = same(m.a.n, y) && same(m.b.n, x); if (!ab && !ba) continue; g += Math.log(raw(m.a) / raw(m.b)) * (ab ? 1 : -1); c++; }
+  const k = c ? Math.min(6, Math.max(1, Math.round(Math.exp(Math.abs(g / c) * 0.8) * 10) / 10)) : 1; return g > 0 ? [1, k] : [k, 1];
+}
+export const lift = (r, k) => k === 1 || !k ? r : { ...r, raw: raw(r), k: Math.round(k * 100) / 100, score: Math.round(raw(r) * k), split: r.split.map(v => Math.round(v * k)) };
 export const winner = m => !m.b ? null : m.a.score === m.b.score ? 'draw' : m.a.score > m.b.score ? 'a' : 'b';
 const same = (x, y) => x.toLowerCase() === y.toLowerCase();
 export function tally(list, x, y) {                  // rounds won by each, over every finished match between these two
