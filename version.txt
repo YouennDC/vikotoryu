@@ -1,5 +1,5 @@
 viko 15 2
-1 vs 1 en direct : un salon, chacun appuie sur Pret, un decompte, et les deux scores visibles pendant la partie.
+1 vs 1 en direct : un salon, chacun appuie sur Prêt, un décompte, et les deux scores visibles pendant la partie.
 a078539be17ba552d771a8ad327d0020a2a4b757fc8cbde4e249053d0e5cf152 44110 index.html
 b90a7619793f50d5bdd6f17d6fa434a5cd81717112450e0ed460cfd5e49cdae8 9204 fonts/arcade-ext.woff2
 232c51e3a989c5db819c4b73a367ab12c018678b23e87868f2a1d02054a23b25 12012 fonts/arcade.woff2
