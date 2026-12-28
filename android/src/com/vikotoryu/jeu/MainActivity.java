@@ -32,7 +32,7 @@ import java.util.Map;
 /** The whole game lives in assets/game. This class only shows it full screen and lends it a few phone features. */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net", HOME = "https://" + HOST + "/index.html";
-    private static final String ONLINE = "https://raw.githubusercontent.com/YouennDC/vikotoryu/main/", PAGE = "https://github.com/YouennDC/vikotoryu/raw/main/Vikotoryu.apk";
+    private static final String ONLINE = "https://raw.githubusercontent.com/YouennDC/vikotoryu/main/", PAGE = "https://github.com/YouennDC/vikotoryu#readme";
     private WebView web;
     private Updater up;
     private int notch = 0;

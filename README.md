@@ -2,7 +2,7 @@
 
 Un shoot'em up roguelike en pixel art pour téléphone, à jouer au pouce : trois univers, dix vaisseaux, dix dragons.
 
-**Installer sur Android :** télécharger [Vikotoryu.apk](https://github.com/YouennDC/vikotoryu/raw/main/Vikotoryu.apk) et l'ouvrir sur le téléphone. Les versions suivantes arrivent toutes seules dans le jeu.
+**Installer sur Android :** ouvrir [Vikotoryu.apk](https://github.com/YouennDC/vikotoryu/blob/main/Vikotoryu.apk), toucher le bouton de téléchargement, puis ouvrir le fichier. Les versions suivantes arrivent toutes seules dans le jeu.
 
 - `game/` : le jeu (Phaser 4, JavaScript). `node bots.mjs 40 normal hayabusa habitue 0 2` fait jouer les robots de test.
 - `version.txt` : la liste des fichiers et leurs empreintes, lue par l'appli au lancement.
