@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vikotoryu</title>
+<meta name="claude:search" content="Vikotoryu, jeu de tir vertical (shoot'em up, bullet hell, roguelike) en pixel art, jouable au pouce sur téléphone en portrait. Trois univers, espace, jungle et ville sous la pluie, et dix vaisseaux à débloquer, chacun avec son dragon. Cartes, fusions et choix du chemin entre les salles, trois boss, défi du jour et difficulté adaptative. L'interface imite une borne d'arcade : insert coin, démo automatique, tableau des scores à trois initiales.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0610">
+<style>
+@font-face{font-family:Monoton;src:url(fonts/monoton.woff2) format('woff2')}
+@font-face{font-family:Arcade;src:url(fonts/arcade-ext.woff2) format('woff2');unicode-range:U+0100-02FF,U+1E00-1EFF}
+@font-face{font-family:Arcade;src:url(fonts/arcade.woff2) format('woff2');unicode-range:U+0000-00FF,U+0152-0153,U+2000-206F}
+@font-face{font-family:Pixel;src:url(fonts/pixel.woff2) format('woff2')}
+:root{color-scheme:dark;--ink:#fff3d6;--gold:#ffc83d;--orange:#ff7a1c;--red:#d92a2a;--night:#0a0610;--plum:#1c0c22;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;color:var(--ink);font:21px/1.12 Pixel,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+body{background:var(--night) repeating-linear-gradient(115deg,var(--night) 0 60px,#6e1414 60px 74px,var(--night) 74px 80px,#b8480c 80px 94px,var(--night) 94px 100px,#c98f1e 100px 114px,var(--night) 114px 150px)}
+#stage{position:fixed;inset:0;margin:auto;overflow:hidden;container-type:size;background:var(--night)}
+#game canvas{display:block}#game,#crt,.screen{position:absolute;inset:0}
+#crt{pointer-events:none;z-index:8;background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 64%,rgba(0,0,0,.3))}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0}
+button:focus-visible,input:focus-visible{outline:3px solid #6ef5dc;outline-offset:3px}
+[hidden]{display:none!important}img{image-rendering:pixelated}
+.mono{font-family:Monoton,Arcade,sans-serif;font-weight:400;text-transform:uppercase;line-height:1.05;word-spacing:.3em;background:linear-gradient(#ffe794 8%,var(--gold) 38%,var(--orange) 64%,var(--red) 92%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ar{font-family:Arcade,monospace;font-size:12px;line-height:1.5}
+.tri{background:var(--plum);box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 6px var(--night),inset 0 0 0 9px var(--orange),inset 0 0 0 12px var(--night),inset 0 0 0 15px var(--gold)}
+.coin{font-family:Arcade,monospace;font-size:15px;line-height:1.3;min-height:70px;padding:0 22px;color:#2a0d02;background:linear-gradient(var(--gold),var(--orange));box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 6px var(--night),inset 0 0 0 9px var(--orange),inset 0 0 0 12px var(--night)}
+.coin:active,.alt:active{transform:translateY(3px)}.coin:disabled{background:#3a2a3e;color:#b9a6b8}
+.alt{font-family:Arcade,monospace;font-size:11px;line-height:1.4;min-height:50px;padding:0 8px;background:var(--plum);box-shadow:inset 0 0 0 2px var(--gold),inset 0 0 0 5px var(--night),inset 0 0 0 7px var(--red)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px}
+.blink{animation:blink 1.05s steps(1) infinite}@keyframes blink{55%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <div id="game" aria-label="Zone de jeu"></div>
+  <div id="crt" hidden></div>
+
+  <style>
+  .screen{z-index:5;display:flex;flex-direction:column;padding:calc(14px + var(--sat)) 18px calc(18px + var(--sab))}
+  .hi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;color:var(--ink)}.hi b{display:block;color:#ff5a4a;font-weight:400}
+  #title h1{font-size:12.6cqw;text-align:center;margin-top:5.5cqh;white-space:nowrap;filter:drop-shadow(0 3px 0 #0a0610)}
+  #title .sub{text-align:center;margin-top:8px;text-shadow:0 2px 0 #0a0610}
+  #news{align-self:center;margin-top:16px;padding:12px 16px;background:#14501e;box-shadow:0 0 0 3px var(--night),0 0 0 5px #b6ec48;color:#efffae}#newsP{text-align:center;margin-top:12px;text-shadow:0 2px 0 #0a0610}
+  #title .menu{margin-top:auto;display:grid;gap:11px}#title .coin{font-size:18px;min-height:78px}
+  #credit{text-align:center;text-shadow:0 2px 0 #0a0610}
+  #load{position:absolute;inset:0;z-index:9;display:grid;place-content:center;gap:16px;background:var(--night);text-align:center}#load div{width:220px;height:14px;box-shadow:0 0 0 3px var(--red),0 0 0 6px var(--night),0 0 0 8px var(--gold)}#load i{display:block;height:100%;width:0;background:var(--gold)}
+  </style>
+  <section class="screen" id="title" hidden>
+    <div class="hi ar"><span><b>1UP</b><span id="tLast">0</span></span><span><b>RECORD</b><span id="tHi">0</span></span><span><b>ECLATS</b><span id="tBank">0</span></span></div>
+    <h1 class="mono">VIKOTORYU</h1><p class="sub ar">Espace, jungle, ville</p>
+    <button class="ar" id="news" hidden></button><p id="newsP" hidden></p>
+    <div class="menu">
+      <button class="coin" id="play"><span class="blink">INSERT COIN</span></button>
+      <button class="alt" id="resume" hidden>REPRENDRE LA PARTIE</button>
+      <button class="alt" id="openDaily">DEFI DU JOUR</button>
+      <div class="row"><button class="alt" id="openScores">SCORES</button><button class="alt" id="openSet">REGLAGES</button><button class="alt" id="full">PLEIN ECRAN</button></div>
+      <p class="ar" id="credit">CREDIT 0</p>
+    </div>
+  </section>
+
+  <style>
+  #scores{background:#0a0610d9}#scores h2,#set h2,#hangar h2{font-size:30px;text-align:center}
+  #table{display:grid;gap:7px;margin-top:22px}#table div{display:grid;grid-template-columns:34px 52px minmax(0,1fr) 36px;gap:10px;align-items:center;min-height:38px}#table span:nth-child(3){text-align:right}#table img{width:32px;justify-self:end}#table .new{color:var(--gold)}
+  #table div:nth-child(1){color:#ffe794}#table div:nth-child(2){color:var(--gold)}#table div:nth-child(3){color:var(--orange)}
+  #hangar{background:linear-gradient(#0a0610b0,#0a061066 30%,#0a0610e8 52%,#0a0610)}
+  .bay{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;margin-top:2.5cqh}.bay img{width:min(56cqw,27cqh);justify-self:center;animation:bob 1.6s steps(4) infinite alternate;filter:drop-shadow(0 12px 0 #0006)}.bay img.locked{filter:brightness(0) drop-shadow(0 0 2px var(--orange)) drop-shadow(0 0 7px var(--red))}@keyframes bob{to{transform:translateY(-10px)}}
+  .arrow{height:84px;display:grid;place-items:center}.arrow::before{content:"";border:solid transparent;border-width:20px 24px 20px 0;border-right-color:var(--gold)}.arrow.r::before{border-width:20px 0 20px 24px;border-left-color:var(--gold)}
+  #sName{font-size:40px;text-align:center;margin-top:2cqh}#sRole{text-align:center;color:#ffb35c}
+  .bars{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 12px;align-items:center;margin:2.4cqh 0}.bars i{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;height:14px}.bars u{background:#3a2140}.bars u.on{background:linear-gradient(var(--gold),var(--orange))}
+  .trait{line-height:1.1}.drg{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px;align-items:center;margin-top:2cqh}.drg img{width:78px}.drg b{display:block;font-weight:400;color:var(--gold)}
+  #hangar .foot{margin-top:auto;display:grid;gap:9px;padding-top:8px}#hangar:has(#from:not([hidden])) .bay img{width:min(46cqw,20cqh)}#hangar:has(#from:not([hidden])) :is(.bay,#sName){margin-top:1cqh}#hangar:has(#from:not([hidden])) .bars{margin:1.6cqh 0}#hangar:has(#from:not([hidden])) .drg{margin-top:1.2cqh}#lockT{text-align:center;color:#ffb35c}
+  </style>
+  <section class="screen" id="scores" hidden><h2 class="mono">Scores</h2><div id="table" class="ar"></div><button class="alt" id="closeScores" style="margin-top:auto">RETOUR</button></section>
+  <section class="screen" id="hangar" hidden>
+    <h2 class="mono">Hangar</h2>
+    <div class="bay"><button class="arrow" id="prev" aria-label="Vaisseau précédent"></button><img id="sImg" alt=""><button class="arrow r" id="next" aria-label="Vaisseau suivant"></button></div>
+    <h3 class="mono" id="sName"></h3><p class="ar" id="sRole"></p>
+    <div class="bars ar"><span>COQUE</span><i></i><span>VITESSE</span><i></i><span>PUISSANCE</span><i></i></div>
+    <p class="trait" id="sTrait"></p><div class="drg"><img id="dImg" alt=""><p><b id="dName"></b><span id="dText"></span></p></div>
+    <div class="foot"><div class="seg from" id="from" hidden><button>ESPACE</button><button>JUNGLE</button><button>VILLE</button><button id="danger" hidden></button></div><p class="ar" id="lockT"></p><button class="coin" id="launch"></button><button class="alt" id="back">RETOUR</button></div>
+  </section>
+
+  <style>
+  #hud{position:absolute;inset:0;z-index:4;pointer-events:none}#hud::before{content:"";position:absolute;inset:0 0 auto;height:calc(120px + var(--sat));background:linear-gradient(#0a0610e0,#0a061000)}
+  .top{position:absolute;top:calc(8px + var(--sat));left:12px;right:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;text-shadow:0 2px 0 #0a0610}.top b{color:#ff5a4a;font-weight:400;display:block}.top .c{text-align:center}
+  #mult{color:var(--gold);font-size:15px;position:absolute;top:calc(68px + var(--sat));left:12px;text-shadow:0 2px 0 #0a0610}
+  #hull{position:absolute;top:calc(47px + var(--sat));left:12px;display:flex;gap:3px;padding:3px;background:var(--night);box-shadow:0 0 0 2px var(--orange)}#hull i{width:17px;height:9px;background:linear-gradient(#ffe794,var(--orange))}#hull i.off{background:#43202c}#hull.low i:not(.off){background:linear-gradient(#ff8145,var(--red))}
+  #pause{pointer-events:auto;width:44px;height:44px;margin-top:-5px;display:grid;place-items:center}#pause::before{content:"";width:17px;height:19px;border:solid var(--ink);border-width:0 6px}
+  #bossbar{position:absolute;top:calc(92px + var(--sat));left:20px;right:20px;text-shadow:0 2px 0 #0a0610}#bossbar div{height:12px;padding:2px;background:var(--night);box-shadow:0 0 0 2px var(--red);margin-top:5px}#bossbar b{display:block;height:100%;background:linear-gradient(#ffb35c,var(--red));transform-origin:0 50%}
+  #ult{pointer-events:auto;position:absolute;bottom:calc(16px + var(--sab));left:12px;width:88px;height:88px;touch-action:none}#ult.right{left:auto;right:12px}
+  #ult svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform:rotate(-90deg)}#ult .bg{fill:#0a0610d0;stroke:#4b2a3a;stroke-width:8;stroke-dasharray:15.850 3}#ult .arc{fill:none;stroke:var(--orange);stroke-width:8;stroke-dasharray:0 999}
+  #ult img{position:absolute;left:18px;top:25px;width:54px;filter:brightness(.42) saturate(.5)}#ult.ready img{filter:none}#ult.ready .arc{stroke:var(--gold)}#ult.ready{animation:pulse .42s steps(2) infinite alternate}@keyframes pulse{to{transform:scale(1.08)}}
+  #ult span{position:absolute;right:-4px;bottom:0;background:var(--red);color:#fff;padding:3px 4px 2px 6px;font-size:11px}
+  #big{position:absolute;top:33%;left:8px;right:8px;text-align:center;opacity:0;filter:drop-shadow(0 3px 0 #0a0610)}#big .mono{font-size:31px;display:block}#big .ar{display:block;margin-top:10px;text-shadow:0 2px 0 #0a0610}
+  #big.on{animation:big 2.1s steps(24)}#big.alert .mono{background:none;color:#ff4a3a}@keyframes big{0%{opacity:0;transform:scaleY(.1)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+  #hold{position:absolute;bottom:calc(128px + var(--sab));left:20px;right:20px;text-align:center;text-shadow:0 2px 0 #0a0610}
+  #perf{position:absolute;right:10px;bottom:calc(8px + var(--sab));font:12px/1.3 monospace;text-align:right;text-shadow:0 1px 2px #000}
+  #tip{position:absolute;top:calc(78px + var(--sat));left:16px;right:16px;padding:10px 12px;text-align:center;background:#0a0610d9;box-shadow:0 0 0 3px var(--night),0 0 0 6px var(--gold)}#tipN{color:#ff8145}#tipT{display:block;font-weight:400;font-size:15px;color:var(--gold);margin:5px 0}#tipP{line-height:1.05}#tipX{pointer-events:auto;min-height:44px;margin-top:8px;padding:0 20px}
+  #demo{position:absolute;inset:0;z-index:6;display:grid;align-content:space-between;justify-items:center;padding:24cqh 0 14cqh;font-size:20px;text-shadow:0 3px 0 #0a0610;width:100%}
+  </style>
+  <div id="hud" hidden>
+    <div class="top ar"><span><b>1UP</b><span id="score">0</span></span><span class="c"><b>RECORD</b><span id="hiS">0</span></span><button id="pause" aria-label="Pause"></button></div>
+    <div id="hull" role="img"></div><div id="mult" class="ar"></div>
+    <div id="bossbar" class="ar" hidden><span id="bossName">STATION KUROBOSHI</span><div><b></b></div></div>
+    <div id="big" aria-live="polite"></div>
+    <div id="tip" hidden><p class="ar" id="tipN"></p><b class="ar" id="tipT"></b><p id="tipP"></p><button class="alt" id="tipX">PASSER</button></div><div id="hold" class="ar" hidden>POSE TON POUCE ET GLISSE</div>
+    <button id="ult" aria-label="Libérer le dragon"><svg viewBox="0 0 88 88"><circle class="bg" cx="44" cy="44" r="36"/><circle class="arc" cx="44" cy="44" r="36"/></svg><img alt=""><span id="ulv" class="ar">1</span></button>
+    <div id="perf" hidden></div>
+  </div>
+  <button id="demo" class="ar" hidden><span>DEMO</span><span class="blink">INSERT COIN</span></button>
+
+  <style>
+  .veil{background:#0a0610e6}.veil h2{font-size:27px;text-align:center}.veil>p{text-align:center;margin-top:8px}
+  #choice h2{margin-top:auto;font-size:34px}#cards{display:grid;gap:10px;margin-top:20px}
+  .card{display:grid;grid-template-columns:60px minmax(0,1fr);gap:14px;align-items:center;text-align:left;min-height:104px;padding:20px 20px 18px;animation:up .28s steps(6) backwards}.card:nth-child(2){animation-delay:.07s}.card:nth-child(3){animation-delay:.14s}@keyframes up{from{opacity:0;transform:translateY(40px)}}
+  .card .ic{background:url(img/icons.png) 0 0;image-rendering:pixelated}.card img{width:60px}.card b{display:block;font-weight:400;color:var(--gold);font-size:12px}.card span{display:block;margin-top:4px;line-height:1}.card em{display:flex;gap:4px;margin-top:8px}.card em i{width:16px;height:7px;background:#4b2a3a}.card em i.on{background:var(--orange)}.card em i.nx{background:var(--ink);animation:blink .7s steps(1) infinite}
+  .card.dragon{background:#4a1408}
+  #under{margin-top:10px}#under .alt{min-height:58px}#repair{display:grid;grid-template-columns:36px auto;gap:10px;justify-content:center;align-items:center}#repair .ic{width:36px;height:36px;background:url(img/icons.png) -432px 0/684px 36px;image-rendering:pixelated}
+  .stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 14px;margin:18px 0 0}.stats dd{text-align:right;color:var(--gold)}
+  .foot{margin-top:auto;display:grid;gap:10px}
+  #ini{display:grid;grid-template-columns:repeat(3,64px);gap:14px;justify-content:center;margin-top:14px}#ini div{display:grid;justify-items:center}#ini b{font:400 38px/56px Arcade,monospace;color:var(--gold)}#ini button{width:64px;height:46px;display:grid;place-items:center}#ini button::before{content:"";border:solid transparent;border-width:0 15px 18px;border-bottom-color:var(--orange)}#ini button.d::before{border-width:18px 15px 0;border-top-color:var(--orange)}
+  #unl{color:#b6ec48;text-align:center;margin-top:12px}
+  #set{overflow-y:auto;touch-action:pan-y;background:var(--night);z-index:7}#set>*{flex:none}
+  .opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;min-height:54px;padding:8px 0;border-bottom:2px solid #3a1a2a}.opt small{grid-column:1;font-size:18px;line-height:1;color:#d9b9a8}
+  .opt input[type=checkbox]{appearance:none;width:60px;height:32px;background:var(--night);box-shadow:inset 0 0 0 2px #6b3a4a;position:relative;grid-row:1/span 2;grid-column:2;margin:0}.opt input[type=checkbox]::after{content:"";position:absolute;width:22px;height:22px;left:5px;top:5px;background:#6b3a4a}.opt input:checked{box-shadow:inset 0 0 0 2px var(--gold)}.opt input:checked::after{transform:translateX(28px);background:linear-gradient(var(--gold),var(--orange))}
+  .opt input[type=range]{width:140px;height:44px;accent-color:var(--orange);touch-action:none}
+  .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:16px 0 8px}.seg.from{margin:0}.seg.from button{min-height:44px}.seg button:disabled{color:#7a5a72}.seg button{min-height:50px;background:var(--plum);font:11px/1.3 Arcade,monospace}.seg button[aria-pressed=true]{background:linear-gradient(var(--gold),var(--orange));color:#2a0d02}
+  .load{overflow-y:auto;touch-action:pan-y;flex:1 1 0;min-height:0;margin:14px 0}.load h3{font-weight:400;color:#ff8145;margin:18px 0 8px;font-size:12px}.load>p{color:#d9b9a8}
+  .sum{display:grid;grid-template-columns:92px minmax(0,1fr);gap:16px;align-items:center}.sum img{width:84px;justify-self:center}.sum dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px}.sum dd{color:var(--gold);text-align:right;margin:0}
+  .own{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:58px;padding:6px 0;border-bottom:2px solid #3a1a2a}.own .ic{background:url(img/icons.png) 0 0;image-rendering:pixelated}.own b{display:block;font-weight:400;font-size:11px;color:var(--gold)}.own span{display:block;line-height:1;margin-top:3px;font-size:19px}
+  .own em{display:flex;gap:4px}.own em i{width:13px;height:9px;background:#4b2a3a}.own em i.on{background:linear-gradient(var(--gold),var(--orange))}
+  #recap{background:var(--night);z-index:7}#recap h2{font-size:30px;text-align:center}
+  #ult.ready .bg{stroke:#a8741c}
+  .card.rare{background:linear-gradient(#0c4a52,#0a2036)}.card.rare b{color:#6ef5dc}#cards.four .card{min-height:92px;padding:15px 18px 18px}#cards.four .card em{margin-top:5px}#cards.four{gap:7px}
+  .mix{position:relative;display:block}.mix>*{position:absolute;left:0;top:0}.mix>:last-child{left:auto;top:auto;right:0;bottom:0}.own.off{opacity:.62}
+  .card.fusion{background:linear-gradient(#7a4a08,#4a1f06)}.card.fusion b{color:#fff3ae}.card .opens{color:#b6ec48;font-size:19px}
+  #route h2{margin-top:auto;font-size:34px}#roads{display:grid;gap:14px;margin:20px 0 auto}
+  .road{position:relative;display:block;height:min(27cqh,230px);text-align:left;box-shadow:0 0 0 3px var(--night),0 0 0 6px var(--gold);overflow:hidden;animation:up .28s steps(6) backwards}.road:nth-child(2){animation-delay:.08s}.road.risk{box-shadow:0 0 0 3px var(--night),0 0 0 6px var(--red)}
+  .road i{position:absolute;inset:0;image-rendering:pixelated}.road div{position:absolute;inset:auto 0 0;padding:34px 16px 14px;background:linear-gradient(#0a061000,#0a0610e8 38%)}
+  .road b{display:block;font-weight:400;font-size:14px;color:var(--ink);text-shadow:0 2px 0 #0a0610}.road em{display:block;font-style:normal;margin:5px 0 3px;color:var(--gold)}.road.risk em{color:#ff8145}.road span{display:block;line-height:1}
+  #daily{background:linear-gradient(#0a0610c0,#0a061080 30%,#0a0610f0 62%)}#daily h2{font-size:27px;text-align:center}#dyImg{width:min(44cqw,22cqh);margin:3cqh auto 0;display:block;filter:drop-shadow(0 12px 0 #0006)}#dyName{font-size:38px;text-align:center;margin-top:2cqh}#dyWorld{text-align:center;color:#ffb35c}#dyTrait,#dyWhat{text-align:center;margin-top:10px}#dyWhat{color:#d9b9a8}
+  .seg.from:has(#danger:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}#danger{color:#ff8145;box-shadow:inset 0 0 0 2px var(--red)}#danger.hot{background:#7a1512;color:#fff3d6}
+  @container (max-height:775px){#hangar{padding-top:calc(8px + var(--sat));padding-bottom:calc(10px + var(--sab))}#hangar h2{font-size:22px}#hangar .bay img,#hangar:has(#from:not([hidden])) .bay img{width:15.5cqh}#sName{font-size:30px}#hangar .bars{gap:4px 12px;margin:1.2cqh 0!important}#hangar .drg{grid-template-columns:58px minmax(0,1fr);margin-top:.8cqh!important}.drg img{width:58px}#hangar .foot{gap:7px}#hangar .coin{min-height:56px}#hangar .alt{min-height:44px}.trait,.drg p{font-size:19px;line-height:1}}
+  #fin{justify-content:flex-end;gap:16px;text-align:center}#fin::before{content:"";position:absolute;inset:auto 0 0;height:52%;background:linear-gradient(#0a061000,#0a0610e0 40%);z-index:-1}#fin h2{font-size:46px}#fin p{font-size:23px;margin-bottom:8px;text-shadow:0 2px 0 #0a0610}
+  #report,#dyT,#saveT{width:100%;flex:none;height:84px;background:#050308;color:var(--ink);border:2px solid var(--orange);font:13px/1.3 monospace;padding:8px;resize:none;user-select:text;-webkit-user-select:text}
+  </style>
+  <section class="screen veil" id="choice" hidden><h2 class="mono" id="choiceT">Choisis</h2><p id="choiceSub"></p><div id="cards"></div><div class="row" id="under"><button class="alt" id="repair"><i class="ic"></i><span>REPARER 2</span></button><button class="alt" id="seeCards">MES CARTES</button></div></section>
+  <section class="screen veil" id="route" hidden><h2 class="mono">En route</h2><p id="routeSub"></p><div id="roads"></div></section>
+  <section class="screen" id="daily" hidden><h2 class="mono" id="dyDate"></h2><img id="dyImg" alt=""><h3 class="mono" id="dyName"></h3><p class="ar" id="dyWorld"></p><p id="dyTrait"></p><p id="dyWhat">Un vaisseau prêté, un univers, les mêmes salles et les mêmes cartes pour tout le monde. Il change chaque nuit.</p>
+    <dl class="stats ar" id="dyBest"></dl><textarea id="dyT" readonly aria-label="Texte à partager" hidden></textarea><div class="foot"><button class="coin" id="dyGo">RELEVER LE DEFI</button><button class="alt" id="dyShare" hidden></button><button class="alt" id="dyBack">RETOUR</button></div></section>
+  <section class="screen" id="fin" hidden><h2 class="mono">Fin</h2><p id="finT"></p><button class="coin" id="finGo">VOIR LE BILAN</button></section>
+  <section class="screen veil" id="paused" hidden><h2 class="mono">Pause</h2><p>La partie est gardée au début de chaque salle.</p><div id="build" class="load"></div><div class="foot"><button class="coin" id="cont">CONTINUER</button><div class="row"><button class="alt" id="set2">REGLAGES</button><button class="alt" id="quit">QUITTER</button></div></div></section>
+  <section class="screen veil" id="end" hidden><h2 class="mono" id="endT"></h2><p id="endP"></p>
+    <div id="iniBox" hidden><p class="ar" style="text-align:center;margin-top:14px">TES INITIALES</p><div id="ini"></div></div>
+    <dl class="stats" id="endS"></dl><p id="unl" class="ar"></p><textarea id="report" readonly aria-label="Bilan de la partie" hidden></textarea>
+    <div class="foot"><button class="coin" id="again">REJOUER</button><div class="row"><button class="alt" id="copy">COPIER LE BILAN</button><button class="alt" id="endCards">MES CARTES</button><button class="alt" id="home">HANGAR</button></div></div></section>
+  <section class="screen" id="recap" hidden><h2 class="mono">Mes cartes</h2><div id="recapB" class="load"></div><button class="coin" id="closeRecap">FERMER</button></section>
+  <section class="screen" id="set" hidden>
+    <h2 class="mono">Réglages</h2>
+    <div class="seg" id="level"><button data-v="facile">FACILE</button><button data-v="normal">NORMAL</button><button data-v="difficile">DIFFICILE</button></div>
+    <p>Le niveau s’applique à la prochaine partie. Le reste change tout de suite.</p>
+    <label class="opt">Difficulté adaptative<small>Le jeu suit ton niveau, avec un minimum qui monte à chaque salle.</small><input type="checkbox" id="adaptive"></label>
+    <label class="opt">Coup de pouce<small>Un point de coque en plus après chaque défaite, jusqu’à trois.</small><input type="checkbox" id="help"></label>
+    <label class="opt">Vitesse du jeu<input type="range" id="speed" min="70" max="100" step="5"></label>
+    <label class="opt">Musique<input type="range" id="music" min="0" max="100" step="5"></label>
+    <label class="opt">Effets sonores<input type="range" id="sfx" min="0" max="100" step="5"></label>
+    <label class="opt">Bouton du dragon à droite<small>Un second doigt n’importe où marche aussi.</small><input type="checkbox" id="right"></label>
+    <label class="opt">Ralenti sans le pouce<small>Le temps ralentit quand tu lèves le doigt.</small><input type="checkbox" id="lift"></label>
+    <label class="opt">Vibrations<input type="checkbox" id="vibe"></label>
+    <label class="opt">Secousses et flashs<input type="checkbox" id="shake"></label>
+    <label class="opt">Écran cathodique<input type="checkbox" id="crtOn"></label>
+    <label class="opt">Fluidité automatique<small>Si le téléphone ralentit, moins de pluie et de lueurs. Les règles ne changent pas.</small><input type="checkbox" id="auto"></label>
+    <label class="opt">Afficher la fluidité<input type="checkbox" id="showPerf"></label>
+    <p style="margin-top:20px">Pour changer de téléphone ou passer de la page à l’appli : copie ta progression ici, reprends-la là-bas.</p>
+    <div class="row" style="margin-top:10px"><button class="alt" id="saveOut">COPIER MA PROGRESSION</button><button class="alt" id="saveIn">REPRENDRE UNE PROGRESSION</button></div><textarea id="saveT" aria-label="Code de progression" hidden></textarea>
+    <p class="ar" id="ver" style="margin-top:22px;text-align:center;color:#ff8145"></p><button class="alt" id="verB" style="margin-top:8px" hidden>CHERCHER UNE MISE A JOUR</button>
+    <button class="alt" id="tuto" style="margin-top:16px">REVOIR L'INITIATION</button>
+    <button class="coin" id="closeSet" style="margin-top:20px">FERMER</button>
+  </section>
+  <div id="load"><p class="ar" id="loadT">CHARGEMENT</p><div><i></i></div></div>
+</main>
+<script src="js/phaser.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
