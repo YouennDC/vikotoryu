@@ -1,4 +1,5 @@
 // render.js: draws a Sim with Phaser, in pixel art. It never changes the rules, it only reads them and reacts to events.
+import { repaint, PAINT } from './atelier.js';
 import { W, KINDS, SCROLL, RAILS } from './sim.js';
 import { ALT } from './variants.js';
 import { ATLAS } from './frames.js';
@@ -157,6 +158,10 @@ export function makeScene(P, host) {
     }
     circle(x, y, rot, r, al) { let k = RINGS.findIndex(n => n * PX / 2 >= r * 0.8); return this.L['ring' + (k < 0 ? 3 : k)].get(undefined, x, y, 0, r, al); }
     end() { for (const k in this.L) this.L[k].end(); }
+    coat(ship, id) {                                       // the same sprite in another livery, painted once
+      const key = `coat_${ship}_${id}`; if (this.textures.exists(key)) return key; const f = this.textures.getFrame('a', ship), c = document.createElement('canvas'); c.width = f.realWidth; c.height = f.realHeight;
+      const x = c.getContext('2d'); x.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight); if (id) { const d = x.getImageData(0, 0, c.width, c.height); repaint(d.data, PAINT[id]); x.putImageData(d, 0, 0); } this.textures.addCanvas(key, c); return key;
+    }
     hideShip() { for (const o of [this.ship, this.ghost, this.core, this.shell, this.flame]) o.setVisible(false); this.lines.clear(); this.rays.clear(); }
     title(dt, kind = 'fire') {
       const d = this.demoD; d.acc = Math.min(d.acc ?? 5, 5) + dt;
@@ -208,7 +213,6 @@ export function makeScene(P, host) {
       }
       this.dusk = Math.max(0, Math.min(1, (this.dusk || 0) + (sim.dark ? dt * 1.6 : -dt * 2.2))); this.night.setVisible(this.dusk > 0); if (this.dusk > 0) { this.night.setAlpha(this.dusk * 0.95).setPosition(sim.p.x, sim.p.y - 30); if (sim.dark) for (const e of sim.enemies) if (e.size !== 0 && !e.ghost) L.fxG.get(undefined, X(e), Y(e), 0, Math.min(22, e.r * 0.75), 0.5 + Math.sin(t * 5 + e.ph) * 0.12).setTint(HOT[e.kind.startsWith('rock') ? 'rock' : e.kind] || 0xffffff); }
       const shop = sim.sup?.k === 'marchand' && sim.sup.st === 'on'; this.shopY = (this.shopY ?? -120) + ((shop ? 142 : -120) - (this.shopY ?? -120)) * Math.min(1, dt * (shop ? 3 : 2)); if (this.shopY > -100) { const y = this.shopY + Math.sin(t * 2) * 5, r = Math.sin(t * 1.4) * 0.03; for (const q of [-1, 1]) L.halo.get(undefined, W / 2 + q * 54, y + 4, 0, 40, 0.5 + Math.sin(t * 7 + q) * 0.08).setTint(0xffb050); L.foe.get('shop', W / 2, y, r, 1.15).setTintMode(P.TintModes.MULTIPLY).setTint(0xffffff).setFlipX(false); }
-      if (shop) for (const o of sim.sup.items) if (!o.sold) { const on = sim.gems >= o.price, k = on ? 0xffd98a : 0x8a7a90; this.circle(o.x, o.y, 0, 33 + Math.sin(t * 4 + o.x) * 1.5, on ? 0.6 : 0.25).setTint(k); if (o.hold > 0) { g.lineStyle(5, 0xffd24a, 0.95); g.beginPath(); g.arc(o.x, o.y, 37, -Math.PI / 2, -Math.PI / 2 + o.hold * 6.283); g.strokePath(); } }
       if (sim.goal === 'garder') this.cradle(sim, t, g);
       for (const s of sim.inn) {                               // everyone to save wears the same white halo: nothing else in the game does
         const x = X(s), y = Y(s), w = sim.world, up = s.st === 'home' || s.st === 'held' || (s.st === 'free' && Math.sin(t * 9 + s.ph) > 0);
@@ -229,7 +233,7 @@ export function makeScene(P, host) {
       if (sim.ship === 'kumo' && sim.state !== 'over') for (const q of sim.st.xBrood ? [-1, 1, -1.8, 1.8] : [-1, 1]) L.drone.get('drone', sim.p.x + q * 34, sim.p.y + 4 + Math.sin(t * 5 + q) * 3);
       const me = sim.dragons.some(d => d.me); if (sim.ship === 'hoshi' && !me && sim.state !== 'over') for (let i = sim.scales.length - 1; i >= 0; i--) { const c = sim.scales[i], n = Math.min(7, 3 + Math.floor(i * 5 / sim.scales.length)), live = c.cd <= 0; if (live) L.aura.get(undefined, c.x, c.y, 0, 15, 0.4).setTint(0x9cc4ff); this.pose('star', 's' + n, 'seg', c.x, c.y, c.a, 0.95, live ? 1 : 0.22); }
       const p = sim.p, on = (sim.state !== 'over' || sim.why) && !me, blink = !me && p.inv > 0 && Math.sin(t * 45) > 0.2, lean = Math.max(-1, Math.min(1, (p.tx - p.x + (p.x - p.px) * 8) * 0.03));
-      if (this.shipK !== sim.ship) { this.shipK = sim.ship; this.ship.setFrame(sim.ship); }
+      const wear = this.wears?.(sim.ship) || '', look = sim.ship + wear; if (this.shipK !== look) { this.shipK = look; wear ? this.ship.setTexture(this.coat(sim.ship, wear)) : this.ship.setTexture('a', sim.ship); }
       this.ship.setVisible(on).setPosition(p.x, p.y).setAlpha(blink ? 0.35 : 1).setScale(PX * (1 - Math.abs(lean) * 0.16), PX); this.core.setVisible(on || me).setPosition(p.x, p.y); const fl = 0.75 + Math.sin(t * 60) * 0.2; this.flame.setVisible(on).setPosition(p.x, p.y + 31).setScale(0.42 * fl, 0.95 * fl).setTint(sg).setAlpha(0.95);
       this.ghost.setVisible(on && sim.ship === 'kage').setPosition(W - p.x, p.y).setAlpha(sim.st.xVeil && sim.veil <= 0 ? 0.62 : 0.35 + Math.sin(t * 7) * 0.1); if (on && sim.st.xMerge && Math.abs(p.x - W / 2) < 44) L.aura.get(undefined, p.x, p.y, 0, 44, 0.6).setTint(0xa99bf6);
       const guard = (sim.st.phaseCd && p.phase <= 0) || sim.armor; this.shell.setVisible(on && !!guard).setPosition(p.x, p.y).setAlpha(0.6 + Math.sin(t * 4) * 0.2).setTint(sim.armor ? 0xd8ff8a : 0xffffff);

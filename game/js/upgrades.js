@@ -79,8 +79,8 @@ export const NOW = {
   uBody: l => `Dégâts +${35 * l} %, corps plus long`, uTime: l => `Dure ${String((0.8 * l).toFixed(1)).replace('.', ',')} s de plus`, uTwin: () => 'Deux dragons à la fois', uHarvest: () => 'Les tirs effacés deviennent des missiles', uStasis: l => `Ennemis ralentis ${l > 1 ? '4' : '2,5'} s`, uHeal: () => 'Répare un point, une fois par salle', uGain: l => `Charge +${25 * l} %`, uStock: () => 'Deux dragons en réserve', ...Object.fromEntries([...FUSIONS, ...RARES, ...ONLY].map(f => [f.id, () => f.text])),
 };
 
-export function stats(up, hp, ship = 'hayabusa') {
-  const l = id => up[id] || 0, S = SHIPS[ship], boost = (1 + 0.25 * l('power')) * (1 + 0.5 * l('rGlass')) * (l('rage') && hp <= 2 ? 1.6 : 1);
+export function stats(up, hp, ship = 'hayabusa', kit = {}) {      // kit: modules from the workshop
+  const l = id => up[id] || 0, S = SHIPS[ship], boost = (1 + 0.25 * l('power')) * (1 + 0.5 * l('rGlass')) * (l('rage') && hp <= 2 ? 1.6 : 1) * (kit.calibre ? 1.03 + 0.03 * kit.calibre : 1);
   return {
     cols: 2 + l('canon'),
     rate: 8.5 * S.rate * (1 + 0.18 * l('cadence')),
@@ -91,13 +91,13 @@ export function stats(up, hp, ship = 'hayabusa') {
     magnet: l('magnet') ? 400 : 75,
     phaseCd: l('phase') ? [0, 24, 15][l('phase')] : 0,
     uLen: 24 + 8 * l('uBody'), uDmg: 1 + 0.35 * l('uBody'), uR: 22 + 4 * l('uBody'),
-    uTime: { fire: 2.3, ice: 2.6, bolt: 1.7, dark: 2.6, stone: 2.7, venom: 2.4, wind: 2.2, mirage: 2.4, light: 2.8, iron: 3.6, star: 3.1 }[S.kind] + 0.8 * l('uTime'), uTwin: 1 + l('uTwin') + l('fHydra'), uHarvest: l('uHarvest'),
-    uStasis: [0, 2.5, 4][l('uStasis')], uHeal: l('uHeal'), uGain: 1 + 0.25 * l('uGain'), uStock: 1 + l('uStock'),
+    uTime: { fire: 2.3, ice: 2.6, bolt: 1.7, dark: 2.6, stone: 2.7, venom: 2.4, wind: 2.2, mirage: 2.4, light: 2.8, iron: 3.6, star: 3.1 }[S.kind] * (kit.calibre ? 0.75 : 1) + 0.8 * l('uTime'), uTwin: 1 + l('uTwin') + l('fHydra'), uHarvest: l('uHarvest'),
+    uStasis: [0, 2.5, 4][l('uStasis')], uHeal: l('uHeal'), uGain: (1 + 0.25 * l('uGain')) * (kit.rivets ? 0.6 + 0.1 * kit.rivets : 1), uStock: 1 + l('uStock'),
     uLevel: 1 + ULTI.reduce((s, u) => s + l(u.id), 0),
   };
 }
 
-export function drawCards(up, rng, less = 0, name = '') {                // two for the ship, one for the dragon, always
+export function drawCards(up, rng, less = 0, name = '', luck = 0.4) {                // two for the ship, one for the dragon, always
   const pick = (pool, n) => {
     const free = pool.filter(u => (up[u.id] || 0) < u.max), out = [];
     while (out.length < n && free.length) out.push(free.splice(Math.floor(rng() * free.length), 1)[0].id);
@@ -109,11 +109,11 @@ export function drawCards(up, rng, less = 0, name = '') {                // two 
   if (up.rLuck) { const more = pick(UPGRADES.filter(u => !out.includes(u.id)), 1); out.splice(1, 0, ...more); }
   if (less) out.splice(1, 1);
   const own = ONLY.filter(u => u.ship === name && !up[u.id]);        // the ship's own card comes on top of the others, about two times in five
-  if (own.length && rng() < 0.4) out.length > 3 ? out.splice(1, 1, own[Math.floor(rng() * own.length)].id) : out.unshift(own[Math.floor(rng() * own.length)].id);
+  if (own.length && rng() < luck) out.length > 3 ? out.splice(1, 1, own[Math.floor(rng() * own.length)].id) : out.unshift(own[Math.floor(rng() * own.length)].id);
   return out;
 }
-export function drawRares(up, rng, ship) {
+export function drawRares(up, rng, ship, luck) {
   const free = RARES.filter(u => !up[u.id] && !(u.id === 'rShell' && ship === 'genbu')), out = [];
   while (out.length < 3 && free.length) out.push(free.splice(Math.floor(rng() * free.length), 1)[0].id);
-  return out.length === 3 ? out : [...out, ...drawCards(up, rng, 0, ship)].slice(0, 3);
+  return out.length === 3 ? out : [...out, ...drawCards(up, rng, 0, ship, luck)].slice(0, 3);
 }

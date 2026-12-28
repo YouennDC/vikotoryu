@@ -4,6 +4,7 @@ import { patterns, Emitter, layersFor, EVO } from './patterns.js';
 import { heatOf } from './pact.js';
 import { Rank } from './rank.js';
 import { stats, drawCards, drawRares } from './upgrades.js';
+import { lessonOf, open as openStep, train } from './drill.js';
 import { SHIPS } from './ships.js';
 import { ALT } from './variants.js';
 import { calendar, plan as surprise, run as runSurprise, ACE } from './surprises.js';
@@ -128,21 +129,21 @@ export function rngOf(a) {
 }
 
 export class Sim {
-  constructor({ H = 780, seed = 1, level = 'normal', adaptive = true, rank = 0.25, help = 0, ship = 'hayabusa', world = 0, save = null, daily = null, pact = {}, guide = 0, mode = null, ch = 0 } = {}) {
+  constructor({ H = 780, seed = 1, level = 'normal', adaptive = true, rank = 0.25, help = 0, ship = 'hayabusa', world = 0, save = null, daily = null, pact = {}, guide = 0, mode = null, ch = 0, kit = {}, drill = false } = {}) {
     const L = LEVELS[level], q = this.q = mode ? missionOf(mode, ch) : null; if (q) { seed = q.seed || seed; world = Math.floor(q.course(0).r / 7); }
     if (save) ship = save.ship;
-    Object.assign(this, { L, ship, H, seed, level, adaptive, t: 0, ev: [], state: 'room', cards: null, daily, pact, grave: [], guide, moved: 0, mod: 'libre', left: [], extra: 0, dealt: 0, beams: [], lure: null, lureCd: 2, mini: null, rare: false });
+    Object.assign(this, { L, ship, H, seed, level, adaptive, t: 0, ev: [], state: 'room', cards: null, daily, pact, grave: [], guide, moved: 0, mod: 'libre', left: [], extra: 0, dealt: 0, beams: [], lure: null, lureCd: 2, mini: null, rare: false, kit, rolls: kit.relance || 0, drill: null });
     this.rng = rngOf(seed);
     this.rank = new Rank({ ...L, start: clamp(rank, L.min, L.max) });
     this.up = {}; this.score = 0; this.combo = 0; this.comboT = 0; this.kills = 0; this.grazes = 0; this.ultis = 0; this.hits = [];
-    this.room = q ? q.course(0).r : world * 7; this.from = world; this.at = 0; this.saved = this.lost = 0; this.inn = []; this.due = 0; this.goal = ''; this.wall = this.wallMax = q?.wall || 0; if (q) for (const c of lend(q.gear)) { this.up[c] = (this.up[c] || 0) + 1; if (c === 'hull') { this.maxHp++; this.hp++; } } this.gems = 0; this.maxHp = SHIPS[ship].hp + L.hp + help; this.hp = this.maxHp;
-    this.charge = 0.35; this.met = []; this.sup = null; this.party = calendar(rngOf(seed * 7 + 501));
+    this.room = q ? q.course(0).r : world * 7; this.from = world; this.at = 0; this.saved = this.lost = 0; this.inn = []; this.due = 0; this.goal = ''; this.wall = this.wallMax = q?.wall || 0; if (q) for (const c of lend(q.gear)) { this.up[c] = (this.up[c] || 0) + 1; if (c === 'hull') { this.maxHp++; this.hp++; } } this.gems = 0; this.maxHp = SHIPS[ship].hp + L.hp + help + (kit.rivets ? 1 : 0); this.hp = this.maxHp;
+    this.charge = Math.max(0.35, this.ember); this.met = []; this.sup = null; this.party = calendar(rngOf(seed * 7 + 501));
     this.plan = []; WORLDS.forEach((w, n) => {
       const names = Object.keys(w.rooms).slice(1), r = rngOf(seed + 99 + n * 1000), p = [w.first];
       while (p.length < 6) p.push(names.splice(Math.floor(r() * names.length), 1)[0]);
       this.plan.push(...p, 'boss'); this.left[n] = names[0];
     });
-    if (save) for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt', 'met']) if (save[k] !== undefined) this[k] = save[k];
+    if (save) for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt', 'met', 'kit', 'rolls']) if (save[k] !== undefined) this[k] = save[k];
     if (save) this.rank.value = save.rank;
     this.shots = new Bullets(500, ['d', 'pc', 'last', 'life', 'w']); this.foe = new Bullets(1200, ['gz', 'k', 'age', 'a0', 'rg', 'sd', 'c']); this.foe.beam = o => this.addBeam(o);
     this.p = { x: W / 2, y: H * 0.78, px: W / 2, py: H * 0.78, tx: W / 2, ty: H * 0.78, inv: 1.5, fire: 0, mis: 0, phase: 0, orbA: 0, orbCd: [0, 0] };
@@ -150,8 +151,10 @@ export class Sim {
     this.stasis = 0; this.scales = []; this.hitN = 0; this.fragN = 0; this.swiftN = 0; this.veil = 0; this.calmT = 0; this.starN = 0; this.alch ??= 0;
     this.fever = 0; this.clouds = []; this.ram = 0; this.webCd = 0; this.restat();
     this.picks = save ? 0 : (ship === 'hayabusa' ? 1 : 0) + (q ? q.picks : [0, 5, 8][world]);             // cards to choose before take-off
+    if (drill) { this.drill = { steps: lessonOf(ship) }; this.picks = 0; this.startRoom(); this.waves = []; this.sup = null; this.ev.length = 0; openStep(this, 0); return; }
     if (this.picks) this.deal(); else this.startRoom();
   }
+  get ember() { return [0, 0.6, 0.8, 1][this.kit.braise || 0]; }
   get world() { return Math.floor(this.room / 7); }
   get W() { return WORLDS[this.world]; }
   get step7() { return this.room % 7; }
@@ -165,7 +168,9 @@ export class Sim {
   get extreme() { return this.law('boss') > this.world; }
   get mend() { return this.law('heal') ? 1 : 2; }
   get aim() { return this.lure || this.p; }                     // enemies shoot at the fox's decoy while it stands
-  deal() { const g = rngOf(this.seed * 13 + this.room * 977 + this.dealt++ * 31); this.cards = this.rare ? drawRares(this.up, g, this.ship) : drawCards(this.up, g, this.law('cards'), this.ship); this.state = 'choice'; this.emit('choice'); }      // same seed, same cards: a daily run is the same for everyone
+  get luck() { return 0.4 + (this.kit.esprit ? 0.1 * this.kit.esprit : 0); }
+  reroll() { if (this.state !== 'choice' || !(this.rolls > 0)) return false; this.rolls--; this.deal(); return true; }
+  deal() { const g = rngOf(this.seed * 13 + this.room * 977 + this.dealt++ * 31); this.cards = this.rare ? drawRares(this.up, g, this.ship, this.luck) : drawCards(this.up, g, this.law('cards'), this.ship, this.luck); this.state = 'choice'; this.emit('choice'); }      // same seed, same cards: a daily run is the same for everyone
   advance() {                                                   // three times per universe, two ways lead on
     if (this.q) { this.at++; this.mod = 'libre'; this.room = this.q.course(this.at).r; this.restat(); return this.startRoom(); }
     this.room++; this.mod = 'libre'; const n = this.step7; this.restat(); if (n !== 1 && n !== 3 && n !== 5) return this.startRoom();
@@ -173,11 +178,11 @@ export class Sim {
     this.routes = [{ id: this.plan[this.room], mod: g() < 0.45 && n !== 3 ? 'abri' : 'libre' }, { id: this.left[this.world], mod: risky[Math.floor(g() * 3)] }]; this.state = 'route'; this.emit('route');
   }
   takeRoute(i) { const r = this.routes[i]; if (i) { this.left[this.world] = this.plan[this.room]; this.plan[this.room] = r.id; } this.mod = r.mod; this.startRoom(); }
-  restat() { this.st = stats(this.up, this.hp, this.ship); }
-  emit(t, o = {}) { if (this.ev.length < 400) this.ev.push({ t, ...o }); }
+  restat() { this.st = stats(this.up, this.hp, this.ship, this.kit); }
+  emit(t, o = {}) { if (this.drill?.c) this.drill.c[t] = (this.drill.c[t] || 0) + 1; if (this.ev.length < 400) this.ev.push({ t, ...o }); }
   snapshot() {
     const o = { v: 2, ship: this.ship, seed: this.seed, level: this.level, adaptive: this.adaptive, rank: this.rank.value };
-    for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt', 'met']) o[k] = structuredClone(this[k]);
+    for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt', 'met', 'kit', 'rolls']) o[k] = structuredClone(this[k]);
     return o;
   }
 
@@ -253,7 +258,7 @@ export class Sim {
     const w = this.W, b = this.boss = this.add(w.boss, W / 2, -90, { alt: this.alt, phase: 0, seq: 0, live: [], wait: 2.2, main: true }); this.say(w.boss, 'in');
     for (let i = 0; i < 4; i++) this.add(w.pods, W / 2, -90, { alt: this.alt, boss: b, slot: i, ext: 0, lunge: 0 });
   }
-  nextWorld() { this.boss = null; this.beams = []; this.enemies = []; this.dragons = []; this.missiles = []; this.shots.n = 0; this.foe.n = 0; this.shards = []; this.hp = this.law('heal') > 2 ? Math.min(this.maxHp, this.hp + 2) : this.maxHp; this.restat(); this.rare = true; this.mini = null; this.deal(); }
+  nextWorld() { this.boss = null; this.beams = []; this.enemies = []; this.dragons = []; this.missiles = []; this.shots.n = 0; this.foe.n = 0; this.shards = []; this.hp = this.law('heal') > 2 ? Math.min(this.maxHp, this.hp + 2) : this.maxHp; this.restat(); this.charge = Math.max(this.charge, this.ember); this.rare = true; this.mini = null; this.deal(); }
   choose(id) {                                                  // a card, or 'repair' in place of a card
     if (id === 'repair') { this.hp = Math.min(this.maxHp, this.hp + this.mend); if (this.q) this.wall = Math.min(this.wallMax, this.wall + Math.round(this.wallMax * 0.3)); }
     else { this.up[id] = (this.up[id] || 0) + 1; if (id === 'hull') { this.maxHp++; this.hp++; } if (id === 'rGlass') { this.maxHp = Math.max(1, this.maxHp - 1); this.hp = Math.min(this.hp, this.maxHp); } }
@@ -384,7 +389,7 @@ export class Sim {
     let lead = { x: p.x, y: p.y + 12 };
     for (const s of T) {
       s.cd -= dt; s.y += 95 * dt; const dx = s.x - lead.x, dy = s.y - lead.y, d = Math.hypot(dx, dy) || 1; if (d > 11) { s.x = lead.x + dx / d * 11; s.y = lead.y + dy / d * 11; } s.a = Math.atan2(lead.y - s.y, lead.x - s.x); lead = s;
-      if (s.cd <= 0) for (let i = b.n - 1; i >= 0; i--) if ((b.x[i] - s.x) ** 2 + (b.y[i] - s.y) ** 2 < 130) { this.emit('pop', { x: b.x[i], y: b.y[i] }); b.remove(i); s.cd = this.st.xTail ? 3.5 : 6; this.gain(0.5); if (this.st.xStars) for (const q of [-0.5, 0.5]) this.missile(s.x, s.y, -Math.PI / 2 + q, 4.5 * this.st.dmgN); break; }
+      if (s.cd <= 0) for (let i = b.n - 1; i >= 0; i--) if ((b.x[i] - s.x) ** 2 + (b.y[i] - s.y) ** 2 < 130) { this.emit('pop', { x: b.x[i], y: b.y[i] }); b.remove(i); s.cd = this.st.xTail ? 3.5 : 6; if (this.drill) this.drill.c.scale = (this.drill.c.scale || 0) + 1; this.gain(0.5); if (this.st.xStars) for (const q of [-0.5, 0.5]) this.missile(s.x, s.y, -Math.PI / 2 + q, 4.5 * this.st.dmgN); break; }
     }
   }
   missile(x, y, a, d) { if (this.missiles.length < 60) this.missiles.push({ x, y, px: x, py: y, a, d, t: 0 }); }
@@ -654,9 +659,9 @@ export class Sim {
     if (i >= 0) b.remove(i); if (body && !body.main) this.hurt(body, 12, false, true);
     this.sweep(p.x, p.y, 90); if (st.fRiposte) { this.sweep(); this.beams = []; this.emit('implode', { x: p.x, y: p.y }); for (const e of [...this.enemies]) if (e.y > 0) this.hurt(e, 26 * st.dmgN * (1 + this.depth * 0.05), true, true); if (this.state !== 'room') return; }
     if (st.phaseCd && p.phase <= 0) { p.phase = st.phaseCd; p.inv = 1; this.emit('phaseHit'); return; }
-    if (this.guide) { p.inv = 1.2; this.emit('phaseHit'); return; }        // the first lesson costs nothing
+    if (this.guide || (this.drill && !this.armor && !(st.xPhoenix && !this.reborn))) { p.inv = 1.2; this.emit('phaseHit'); return; }        // the first lesson costs nothing
     this.calmT = 0; if (this.armor) { this.armor = false; p.inv = 1.2; this.emit('phaseHit'); if (st.xEcho) { this.sweep(); this.emit('implode', { x: p.x, y: p.y }); for (const e of [...this.enemies]) if (e.y > 0) this.hurt(e, 22 * st.dmgN * (1 + this.depth * 0.05), true, true); } return; }
-    this.roomHits++; this.hp--; p.inv = this.up.rSmoke ? 4 : 1.5; this.hits.push([Math.round(this.t), +this.rank.value.toFixed(2), body ? body.kind : burnt ? 'rayon' : 'tir']);
+    this.roomHits++; this.hp--; p.inv = (this.up.rSmoke ? 4 : 1.5) + 0.4 * (this.kit.reflexes || 0); this.hits.push([Math.round(this.t), +this.rank.value.toFixed(2), body ? body.kind : burnt ? 'rayon' : 'tir']);
     this.combo = Math.floor(this.combo / 2); if (this.adaptive) this.rank.hit(); this.restat(); if (this.inn.length) this.scatter();
     this.emit('hurt', { x: p.x, y: p.y });
     if (this.hp <= 0 && st.xPhoenix && !this.reborn) { this.reborn = 1; this.hp = Math.min(2, this.maxHp); this.restat(); this.charge = Math.max(1, this.charge); this.ulti(); this.emit('reborn', { x: p.x, y: p.y }); return; }
@@ -767,6 +772,7 @@ export class Sim {
     if (this.enemies.some(e => e.dead)) this.enemies = this.enemies.filter(e => !e.dead);
     if (this.state !== 'room') return;
     if (this.plan[this.room] === 'boss') { if (!this.boss && (this.bossT -= dt) <= 0) this.startBoss(); return; }
+    if (this.drill) return train(this, dt);
     if (this.guide) return this.teach(dt);
     if (this.sup && runSurprise(this, dt)) return;
     this.waveT -= dt;
