@@ -1,6 +1,6 @@
-viko 8 2
-Le danger devient un pacte : huit clauses, trois ennemis inédits, de nouvelles attaques, cinq cellules à gagner.
-f89bef5b126d1675062f3a36b0233df97030e6f33d0fc33a2dd885f8a8a52f96 28159 index.html
+viko 9 2
+Le pacte du danger : huit clauses, trois ennemis inédits. Les mises à jour s'annoncent aussi au hangar.
+a53fc1440f7ae5713e7a7936942562de57d0b0cda99c5206d261adc5f1f943d3 28296 index.html
 b90a7619793f50d5bdd6f17d6fa434a5cd81717112450e0ed460cfd5e49cdae8 9204 fonts/arcade-ext.woff2
 232c51e3a989c5db819c4b73a367ab12c018678b23e87868f2a1d02054a23b25 12012 fonts/arcade.woff2
 d9bf32e38127b916b8891cf82e0aad723b7515d40fa0d13d2c131c4ca87cfb99 16220 fonts/monoton.woff2
@@ -113,7 +113,7 @@ fe50d2de73c52818e67635355ab30bdcecf51981d842e115b68ab99b4b59b4ca 16491 img/plane
 d58aa4bd5b755a50aad572cb1bc56750ac610aaa5fce5c365e341aef9322cede 14157 js/audio.js
 cef5d8c3351ab604fce7b6551f5188af9cf83c9eef28257f933a0e5260526a48 2327 js/bullets.js
 5bd1de5f8a0bce3f9d00c77269256c460bf0c0d166bf111e6c55be06a2b1b405 366732 js/frames.js
-d8df7a035d5c005eced0c76e68773b8f98804561465128e4d42ff19d324676ae 41511 js/main.js
+515d464974718eff31919f3dd0500fb30bcf96d90476260976d1d65526c030ee 41924 js/main.js
 52dc2af3f8e710f1f518191a16719ec1d0bbab4762cc7bec6fa7f662e030f71a 1842 js/pact.js
 35b9957242799893556b64ff587c0f17a9d8b671e9e9be70564feab94f6d042b 11592 js/patterns.js
 6b0258dbe3caae278134e43b08d69820a9723ab1ae82c4ac365d9b839ad3131c 1561258 js/phaser.min.js

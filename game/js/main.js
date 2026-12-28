@@ -72,7 +72,7 @@ const VIEWS = { title: 'title', scores: 'scores', hangar: 'hangar', choice: 'cho
 function show(s) { screen = s; $('recap').hidden = true; idle = 0; for (const k in VIEWS) $(VIEWS[k]).hidden = k !== s; $('hud').hidden = !['play', 'choice', 'route', 'pause', 'demo'].includes(s); $('ult').hidden = s !== 'play' && s !== 'demo'; $('pause').hidden = s === 'demo'; $('hold').hidden = $('tip').hidden = true; fingers.clear(); lead = null; keys.clear(); }
 const caps = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toUpperCase();      // arcade capitals carry no accents
 const fmt = n => String(Math.round(n)), mmss = t => Math.floor(t / 60) + ' min ' + String(Math.floor(t % 60)).padStart(2, '0'), hiScore = () => prog.scores[0][1];
-function home() { sim = pilot = null; snd.world = 0; snd.quiet = false; scene.reset(); { const w = [0, 1, 2].filter(gate), q = w[Math.floor(Math.random() * w.length)]; scene.setSky(q ? q * 7 + Math.floor(Math.random() * 6) : 0); } snd.mode = 'menu'; $('resume').hidden = !checkpoint; $('tLast').textContent = fmt(prog.last); $('tHi').textContent = fmt(hiScore()); $('tBank').textContent = prog.bank; $('credit').textContent = 'CREDIT ' + credit; show('title'); }
+function home() { sim = pilot = null; snd.world = 0; snd.quiet = false; scene.reset(); { const w = [0, 1, 2].filter(gate), q = w[Math.floor(Math.random() * w.length)]; scene.setSky(q ? q * 7 + Math.floor(Math.random() * 6) : 0); } snd.mode = 'menu'; $('resume').hidden = !checkpoint; $('tLast').textContent = fmt(prog.last); $('tHi').textContent = fmt(hiScore()); $('tBank').textContent = prog.bank; $('credit').textContent = 'CREDIT ' + credit; show('title'); seek(); }
 function scores() { sim = pilot = null; snd.quiet = false; scene.reset(); $('table').innerHTML = prog.scores.map(([n, s, sh], i) => `<div class="${i === place ? 'new' : ''}"><span>${i + 1}</span><span></span><span>${fmt(s)}</span><img src="img/${SHIPS[sh] ? sh : 'hayabusa'}.png" alt=""></div>`).join(''); [...$('table').children].forEach((d, i) => { d.children[1].textContent = prog.scores[i][0]; }); show('scores'); }
 function demo() {                                    // attract mode: the robot plays a few rooms, silently
   scene.reset(); clock = makeClock(); stop = 0; warp = 0; finale = 0; sim = new Sim({ H, seed: 1 + Math.floor(Math.random() * 1e9), rank: 0.4, ship: ORDER[Math.floor(Math.random() * ORDER.length)], world: Math.floor(Math.random() * 3) }); snd.quiet = true;
@@ -138,7 +138,7 @@ function fusions(s) {                                // what is melted, and what
   return own.length || near.length ? `<h3 class="ar">FUSIONS</h3>` + own.map(f => row(f, f.text)).join('') + near.map(f => { const miss = f.need.filter(n => !s.up[n]); return row(f, miss.length ? `Il te manque : ${CARD[miss[0]].name}.` : 'Prête : elle peut apparaître au prochain choix.'); }).join('') : '';
 }
 function recap() { $('recapB').innerHTML = loadout(sim); $('recap').hidden = false; $('recapB').scrollTop = 0; }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); snd.pause(true); } else snd.pause(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); snd.pause(true); } else { snd.pause(false); seek(); } });
 
 const ICONS = ['canon', 'cadence', 'power', 'missile', 'orb', 'pierce', 'chain', 'graze', 'magnet', 'hull', 'phase', 'rage', 'repair', 'glass', 'shell', 'hunter', 'smoke', 'haste', 'luck'];
 function choice() {
@@ -199,15 +199,18 @@ function back() {                                    // the Android back button;
 }
 if (app) $('full').hidden = true;
 // ---------- updates: the Android side does the work, this only tells the player ----------
-export const VERSION = 8;
-let fresh = null;
+export const VERSION = 9;
+let fresh = null, looked = performance.now();
+// Android keeps the app alive in the background, so looking only at start-up is not enough: look again on every return
+function seek() { if (!app?.check || fresh || performance.now() - looked < 45000) return; looked = performance.now(); app.check(); }
 function update(state, v, notes) {                   // 'ready': files are on the phone; 'shell': the app itself must be replaced; 'same', 'offline'
   const t = { ready: `VERSION ${v} PRETE !`, shell: 'NOUVELLE APPLI A INSTALLER' }[state]; if (t) fresh = state;
   $('news').hidden = !t; if (t) { $('news').textContent = t; $('newsP').textContent = notes || ''; $('newsP').hidden = !notes; }
+  $('newsH').hidden = !t; if (t) $('newsH').textContent = t;
   $('verB').textContent = { ready: 'INSTALLER LA VERSION ' + v, shell: 'NOUVELLE APPLI DISPONIBLE', same: 'TU AS LA DERNIERE VERSION', offline: 'PAS DE CONNEXION, REESSAIE' }[state] || 'CHERCHER UNE MISE A JOUR';
 }
 const takeNew = () => { if (fresh === 'ready') app.restart(); else if (fresh === 'shell') app.open(); };
-tap('news', takeNew); tap('verB', () => { if (fresh) return takeNew(); if (app?.check) { $('verB').textContent = 'RECHERCHE...'; app.check(); } }); $('ver').textContent = 'VERSION ' + VERSION; $('verB').hidden = !app?.check;
+tap('news', takeNew); tap('newsH', takeNew); tap('verB', () => { if (fresh) return takeNew(); if (app?.check) { $('verB').textContent = 'RECHERCHE...'; looked = performance.now(); app.check(); } }); $('ver').textContent = 'VERSION ' + VERSION; $('verB').hidden = !app?.check;
 function apply() {
   snd.vol = { music: opt.music / 100, sfx: opt.sfx / 100 }; snd.setVol(); $('crt').hidden = !opt.crtOn; $('ult').classList.toggle('right', opt.right); $('perf').hidden = !opt.showPerf; if (scene) { scene.shake = opt.shake ? 1 : 0.12; scene.calm = !opt.shake; }
   for (const b of $('level').children) b.setAttribute('aria-pressed', b.dataset.v === opt.level); if (sim) sim.adaptive = opt.adaptive; store.set('opt', opt); store.set('opt2', { help: opt.help, crtOn: opt.crtOn });
