@@ -37,7 +37,8 @@ class Post {                                         // plain web requests, for 
     e.addEventListener('open', () => { this.up = true; this.wait = 1500; this.on(null); }); e.onmessage = m => { try { const t = JSON.parse(m.data).message; if (t) this.on(Uint8Array.from(atob(t), c => c.charCodeAt(0))); } catch { } };
     e.onerror = () => { if (e.readyState !== 2 || this.es !== e) return; this.up = false; this.on(null); clearTimeout(this.t); this.t = setTimeout(() => this.open(), this.wait); this.wait = Math.min(20000, this.wait * 2); };
   }
-  put(a) { fetch(this.url + '?cache=no&firebase=no', { method: 'POST', body: btoa(String.fromCharCode(...a)) }).catch(() => { }); }
+  put(a) { if (Date.now() < (this.rest || 0)) return; fetch(this.url + '?cache=no&firebase=no', { method: 'POST', body: btoa(String.fromCharCode(...a)) })
+    .then(r => { this.bad = r.ok ? '' : String(r.status); if (r.status === 429) this.rest = Date.now() + 20000; }, () => { this.bad = 'refus'; }); }
   kick() { if (!this.dead && this.es?.readyState === 2) this.open(); }
   close() { this.dead = true; clearTimeout(this.t); this.up = false; this.es?.close(); }
 }
@@ -52,6 +53,7 @@ export class Link {                                  // on(message) for each not
     if (this.dead) return; let urls = RELAYS; try { urls = JSON.parse(localStorage.getItem('viko.relays')) || RELAYS; } catch { } this.relays = urls.map(u => new (u.startsWith('ws') ? Relay : Post)(u, this.topic, a => a ? this.read(a, !u.startsWith('ws')) : onLine?.()));
   }
   get which() { return this.relays.map(r => r.up ? 1 : 0).join(''); }
+  get bad() { return this.relays.map(r => r.bad).filter(Boolean).join(' '); }
   get up() { return this.relays.filter(r => r.up).length; }
   async read(a, slow) {
     try { const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, this.key, a.slice(12)))); if (this.dead || typeof o?.i !== 'string' || o.i === this.id || !(o.q > (this.seen[o.i] || 0))) return; this.seen[o.i] = o.q; this.slow = !!slow; if (!slow) this.fast = Date.now(); this.met = true; this.on(o); } catch { }      // not ours, or already heard through another relay
