@@ -10,6 +10,7 @@ import { Audio } from './audio.js';
 import { MODES, STORY, starsOf, starText } from './modes.js';
 import { LV, START, clean, encode, decode, winner, tally, merge } from './versus.js';
 import { TITLE } from './surprises.js';
+import { Link, newCode, readCode, canLive } from './live.js';
 import { CAST, GIFT } from './story.js';
 
 const app = window.VikoApp;                            // only in the Android app: share, copy, paste
@@ -33,12 +34,12 @@ function gauge(ms) {                                 // a window of 150 frames; 
   if (l[75] > 19.5 || l[127] > 27) { if (++slowN > 1) { slowN = 0; setLite(lite + 1); } } else slowN = 0;
 }
 function setLite(n) { lite = n; store.set('lite', n); scene.ease(n); layout(); }
-prog.pact ??= {}; prog.cells ??= 0; prog.best ??= {}; prog.vs ??= []; prog.nick ??= ''; prog.story ??= { stars: [], fails: [] }; prog.story.easy ??= []; gift(); const pactOn = () => prog.dMax ? prog.pact : {};
+prog.pact ??= {}; prog.cells ??= 0; prog.best ??= {}; prog.vs = (prog.vs || []).filter(m => m.a.score && (!m.b || m.b.score)); prog.nick ??= ''; prog.story ??= { stars: [], fails: [] }; prog.story.easy ??= []; gift(); const pactOn = () => prog.dMax ? prog.pact : {};
 function gift() { if (prog.feats.story || !STORY.every((_, i) => prog.story.stars[i] && !prog.story.easy[i])) return false; prog.feats.story = 1; if (!prog.owned.includes('hoshi')) prog.owned.push('hoshi'); keep(); return true; }      // the whole story, never in easy: Hoshi joins
 const gate = w => !w || (w === 1 ? prog.feats.boss : prog.feats.reach2 || prog.feats.queen || prog.feats.city);
 
 // ---------- layout ----------
-const typingIn = () => document.activeElement?.matches?.('input[id$=Name], textarea');      // the keyboard squeezes the window: keep the page as it is meanwhile
+const typingIn = () => document.activeElement?.matches?.('input[id$=Name], #joCode, textarea');      // the keyboard squeezes the window: keep the page as it is meanwhile
 function layout() {
   if (typingIn()) return;
   const vw = innerWidth, vh = innerHeight; let w = vw, h = vh;
@@ -75,7 +76,7 @@ const buzz = p => { if (opt.vibe) try { navigator.vibrate?.(p); } catch { } };
 function dragon() { if (sim && screen === 'play' && sim.ulti()) { stop = 0.32; stopK = 0.25; buzz([20, 30, 60]); } }
 
 // ---------- screens ----------
-const VIEWS = { title: 'title', scores: 'scores', hangar: 'hangar', choice: 'choice', pause: 'paused', end: 'end', demo: 'demo', pact: 'pact', route: 'route', daily: 'daily', fin: 'fin', quest: 'quest', story: 'story', talk: 'talk', vs: 'vs', vsAsk: 'vsAsk', vsEnd: 'vsEnd' };
+const VIEWS = { title: 'title', scores: 'scores', hangar: 'hangar', choice: 'choice', pause: 'paused', end: 'end', demo: 'demo', pact: 'pact', route: 'route', daily: 'daily', fin: 'fin', quest: 'quest', story: 'story', talk: 'talk', vs: 'vs', vsAsk: 'vsAsk', vsEnd: 'vsEnd', duo: 'duo', join: 'join', room: 'room', count: 'count' };
 function show(s) { screen = s; $('recap').hidden = true; idle = 0; for (const k in VIEWS) $(VIEWS[k]).hidden = k !== s; $('hud').hidden = !['play', 'choice', 'route', 'pause', 'demo'].includes(s); $('ult').hidden = s !== 'play' && s !== 'demo'; $('pause').hidden = s === 'demo'; $('hold').hidden = $('tip').hidden = true; fingers.clear(); lead = null; keys.clear(); }
 const caps = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toUpperCase();      // arcade capitals carry no accents
 const fmt = n => String(Math.round(n)), mmss = t => Math.floor(t / 60) + ' min ' + String(Math.floor(t % 60)).padStart(2, '0'), hiScore = () => prog.scores[0][1];
@@ -123,7 +124,7 @@ async function share() {
 function begin(save, D, M, V) {                          // M: a mission, { mode, ch }
   scene.reset(); D = D || (save?.daily ? dailyOf(save.daily) : null); const lv = V ? V.level : D ? 'normal' : save?.level || opt.level, L = LEVELS[lv]; frames = []; frameT = 0; finale = 0; stop = 0; news = []; place = -1; clock = makeClock(); credit = Math.max(0, credit - 1);
   sim = new Sim({ H, seed: save?.seed || 1 + Math.floor(Math.random() * 1e9), level: lv, ship: prog.ship, world: gate(prog.from) ? prog.from || 0 : 0, adaptive: opt.adaptive, rank: opt.adaptive ? (prog.rank[lv] ?? 0.3) * 0.85 : (L.min + L.max) / 2, help: opt.help ? Math.min(3, prog.fails) : 0, pact: { ...pactOn() }, guide: !save && !D && (prog.tuto === 1 || (!prog.tuto && !prog.runs)) ? 1 : 0, save, ...(M ? { ...M, seed: 1 + Math.floor(Math.random() * 1e9), pact: {}, level: opt.level, help: M.mode === 'histoire' ? Math.min(3, Math.floor((prog.story.fails[M.ch] || 0) / 2)) : 0, guide: M.mode === 'histoire' && !M.ch && !prog.runs && !prog.tuto ? 1 : 0 } : {}), ...(D ? { seed: D.seed, ship: D.ship, world: D.world, daily: D.d, adaptive: false, rank: 0.32, help: 0, pact: {} } : {}), ...(V ? { seed: V.seed, ship: V.ship, world: V.world, level: V.level, adaptive: false, rank: START[V.level], help: 0, pact: {}, guide: 0 } : {}) });
-  sim.vs = V || null; if (V) store.set('vsrun', { V, save: save || null });
+  sim.vs = V || null; if (V && !V.live) store.set('vsrun', { V, save: save || null });
   if (!save) { prog.runs++; keep(); } if (sim.guide) { prog.taught = 1; if (prog.runs === 1) prog.tuto = 1; } face(); show('play'); hud(true); mark(); lesson();
 }
 // ---------- the first lesson ----------
@@ -132,8 +133,8 @@ function lesson() {
   const g = sim?.guide || 0; $('tip').hidden = !g || screen !== 'play'; if (!g) { if (prog.tuto !== 2 && prog.runs) { prog.tuto = 2; prog.taught = 1; keep(); } return; }
   $('tipN').textContent = `INITIATION ${g}/3`; $('tipT').textContent = LESSON[g][0]; $('tipP').textContent = g === 3 ? (touch ? 'Touche son bouton, ou pose un second doigt.' : 'Appuie sur Espace.') : g === 1 && !touch ? 'Bouge la souris : le vaisseau suit, et tu tires sans rien faire.' : LESSON[g][1];
 }
-function mark() { if (sim.state !== 'room' || pilot || sim.q) return; if (sim.vs) return store.set('vsrun', { V: sim.vs, save: sim.snapshot() }); checkpoint = sim.snapshot(); store.set('run', checkpoint); }
-function pause() { if (screen !== 'play' || sim.state !== 'room') return; show('pause'); $('quit').textContent = 'QUITTER'; $('pauseP').textContent = sim.vs ? 'Quitter arrête le match : ton score actuel comptera.' : sim.q ? 'Une mission quittée est à recommencer.' : 'La partie est gardée au début de chaque salle.'; $('build').innerHTML = loadout(sim); $('build').scrollTop = 0; snd.mode = 'calm'; }
+function mark() { if (sim.state !== 'room' || pilot || sim.q) return; if (sim.vs) return sim.vs.live || store.set('vsrun', { V: sim.vs, save: sim.snapshot() }); checkpoint = sim.snapshot(); store.set('run', checkpoint); }
+function pause() { if (screen !== 'play' || sim.state !== 'room') return; show('pause'); $('quit').textContent = 'QUITTER'; $('pauseP').textContent = sim.vs?.live ? 'L’autre joue toujours. Quitter arrête ton match : ton score actuel comptera.' : sim.vs ? 'Quitter arrête le match : ton score actuel comptera.' : sim.q ? 'Une mission quittée est à recommencer.' : 'La partie est gardée au début de chaque salle.'; $('build').innerHTML = loadout(sim); $('build').scrollTop = 0; snd.mode = 'calm'; }
 function resume() { show('play'); lesson(); }
 const icon = (c, kind, n) => c.fusion ? `<span class="mix" style="width:${n}px;height:${n}px">${c.need.map(q => icon(CARD[q], kind, Math.round(n * 0.62))).join('')}</span>` : c.only ? `<img src="img/${c.ship}.png" alt="" style="width:${n}px">` : c.ulti ? `<img src="img/head_${kind}.png" alt="" style="width:${n}px">` : `<i class="ic" style="width:${n}px;height:${n}px;background-size:${19 * n}px ${n}px;background-position:${-n * ICONS.indexOf(c.icon)}px 0"></i>`;
 const pips = (l, max, next) => `<em>${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : next && i === l ? 'nx' : ''}"></i>`).join('')}</em>`;
@@ -187,7 +188,8 @@ function rival(s) {                                   // where the opponent stoo
   const o = s.vs?.a; if (!o) return null; const k = s.step7; return k < o.split.length ? o.split[k] : o.score;
 }
 function closeVs(win) {
-  const s = sim, V = s.vs, me = { n: V.me, score: Math.round(s.score), room: s.step7 + 1, win: !!win, hits: Math.min(99, s.hits.length), t: Math.round(s.t), split: (V.split || []).slice(0, 7) }; store.set('vsrun', null); prog.last = me.score; prog.bank += Math.round(s.gems);
+  if (sim.vs.live) return closeLive(win); const s = sim, V = s.vs, me = { n: V.me, score: Math.round(s.score), room: s.step7 + 1, win: !!win, hits: Math.min(99, s.hits.length), t: Math.round(s.t), split: (V.split || []).slice(0, 7) }; store.set('vsrun', null); prog.last = me.score; prog.bank += Math.round(s.gems);
+  if (!me.score) { news.length = 0; return versus('Match annulé : tu n’avais encore marqué aucun point.'); }
   let m; if (V.a) { m = prog.vs.find(o => o.seed === V.seed && o.a.n === V.a.n && o.a.score === V.a.score) || merge(prog.vs, { seed: V.seed, ship: V.ship, world: V.world, level: V.level, v: V.v, a: V.a, b: null }); m.b ??= me; } else m = merge(prog.vs, { seed: V.seed, ship: V.ship, world: V.world, level: V.level, v: VERSION, a: me, b: null, sent: 1 }); keep();
   bilan(`1 vs 1, ${m.b ? `${me.n} ${me.score} contre ${m.a.n} ${m.a.score}` : 'défi lancé par ' + me.n} : ${win ? 'victoire' : 'arrêt'} ${WORLDS[s.world].id} salle ${me.room}, ${SHIPS[s.ship].name}`); snd.mode = 'menu'; result(m, V.a ? 'b' : 'a');
 }
@@ -197,6 +199,7 @@ function result(m, me) {                             // me: which side has just 
   $('veDuel').innerHTML = [['a', m.a], ['b', m.b]].filter(q => q[1]).map(([k, r]) => `<div class="${w === k ? 'w' : ''}"><b>${r.n}</b><u class="ar">${fmt(r.score)}</u><span>${r.win ? 'Boss vaincu' : 'Salle ' + r.room + ' sur 7'}<br>${r.hits} coup${r.hits > 1 ? 's' : ''}, ${mmss(r.t)}</span></div>`).join('');
   const n = m.b ? Math.max(m.a.split.length, m.b.split.length) : 0; $('veRooms').innerHTML = Array.from({ length: n }, (_, i) => { const x = m.a.split[i], y = m.b.split[i]; return `<em>SALLE ${i + 1}</em><i class="${(x ?? -1) > (y ?? -1) ? 'w' : ''}">${x ?? '-'}</i><i class="${(y ?? -1) > (x ?? -1) ? 'w' : ''}">${y ?? '-'}</i>`; }).join('');
   const [p, q] = m.b ? tally(prog.vs, m.a.n, m.b.n) : [0, 0]; $('veTally').textContent = m.b ? `MANCHES\n${caps(m.a.n)} ${p} - ${q} ${caps(m.b.n)}` : ''; $('veIn').hidden = true; $('veCopy').hidden = !me; $('veCopy').textContent = 'COPIER LE BILAN';
+  $('veSend').hidden = !!m.live && m.b && !duel; $('veHere').hidden = !!m.live && !!m.b; if (m.live) { $('veSend').textContent = 'REVANCHE'; return; }
   $('veSend').textContent = m.b ? 'ENVOYER LE RESULTAT' : 'ENVOYER LE DEFI'; $('veHere').textContent = m.b ? 'REVANCHE' : 'A SON TOUR, SUR CE TELEPHONE';
 }
 async function send(t, btn, box) {
@@ -204,13 +207,84 @@ async function send(t, btn, box) {
   try { await navigator.clipboard.writeText(t); $(btn).textContent = 'MESSAGE COPIE'; } catch { const r = $(box); r.value = t; r.hidden = false; r.focus(); r.select(); $(btn).textContent = 'MESSAGE CI-DESSUS'; }
 }
 const fresh1 = o => begin(null, null, null, { seed: 1 + Math.floor(Math.random() * 1e9), v: VERSION, split: [], ...o });
+// ---------- 1 vs 1, live: a room, two seats, one countdown ----------
+let duel = null;                                     // { link, host, code, m: the match on the table, me, foe: last note heard, heard: when, ... }
+const NAMEOF = n => clean(n) || 'L’autre', now = () => performance.now(), quiet = () => now() - duel.heard > (duel.link.slow ? 21000 : 9000), alone = () => !duel?.foe || quiet();
+function duo(msg) {
+  leave(); sim = pilot = null; snd.quiet = false; snd.mode = 'menu'; scene.reset(); scene.setSky(4); show('duo'); $('duName').value = prog.nick; $('duMsg').hidden = !msg; $('duMsg').textContent = msg || ''; const L = prog.vs.filter(m => m.b);
+  $('duList').innerHTML = L.length ? L.slice(0, 20).map((m, i) => { const w = winner(m); return `<button class="match" data-i="${i}"><b class="ar"><i class="${w === 'a' ? 'w' : ''}">${caps(m.a.n)}<br>${fmt(m.a.score)}</i><i>VS</i><i class="${w === 'b' ? 'w' : ''}">${caps(m.b.n)}<br>${fmt(m.b.score)}</i></b><span>${SHIPS[m.ship].name}, ${worldOf(m.world)}, ${m.level}</span></button>`; }).join('') : '<p style="text-align:center;margin-top:14px">L’un crée un salon et donne le code. L’autre le rejoint. Vous appuyez tous les deux sur « Prêt », et c’est parti\u00a0!</p>';
+  for (const b of $('duList').querySelectorAll('.match')) b.onclick = () => { snd.play('tap'); result(L[+b.dataset.i]); };
+}
+function leave() { if (!duel) return; const d = duel; duel = null; clearInterval(d.timer); clearInterval(d.clock); d.link.send({ ...note(d), p: 'left' }, 'left'); d.link.close(); }
+const newMatch = () => ({ seed: 1 + Math.floor(Math.random() * 1e9), ship: prog.ship, world: gate(vsW) ? vsW : 0, level: vsL ??= opt.level });
+function enter(host, code) {
+  const n = clean(prog.nick); leave(); const d = duel = { host, code, n, m: host ? newMatch() : null, ready: 0, p: 'room', foe: null, heard: 0, born: now(), msg: '' };
+  d.link = new Link(code, o => duel === d && hear(o), () => duel === d && room()); d.timer = setInterval(() => { if (duel !== d) return; tell1(); if (screen === 'room') room(); else if (screen === 'vsEnd' && d.over) wait1(); }, 700); scene.reset(); scene.setSky(4); sim = pilot = null; snd.mode = 'menu'; show('room'); room(true);
+}
+function note(d) {                                   // everything the other phone needs, said again and again: a lost note costs nothing
+  const s = sim?.vs?.live ? sim : null, o = { h: d.host ? 1 : 0, n: d.n, v: VERSION, p: d.p, r: d.ready, to: d.foe?.i || '' }; if (d.host) o.m = d.m; if (d.p === 'count') o.g = Math.max(0, Math.round(d.at - now()));
+  if (d.p === 'play' && s) Object.assign(o, { s: Math.round(s.score), l: s.step7 + 1, hp: Math.max(0, s.hp), mx: s.maxHp, u: s.dragons.length ? 1 : 0 }); if (d.p === 'done') o.s = d.res.score; if (d.last) o.last = d.last; return o;
+}
+const tell1 = () => { const d = duel; if (!d) return; const o = note(d); d.link.send(o, [o.p, o.r, o.m?.seed, o.to, o.hp, d.link.up > 0].join(), !d.host); };
+const okMatch = m => m && Number.isInteger(m.seed) && m.seed > 0 && m.seed <= 1e9 + 1 && SHIPS[m.ship] && [0, 1, 2].includes(m.world) && LV.includes(m.level) ? { seed: m.seed, ship: m.ship, world: m.world, level: m.level } : null;
+function hear(o) {
+  const d = duel; if (!!o.h === d.host) return; if (d.foe && d.foe.i !== o.i) { if (!quiet() || d.p === 'play') return; d.foe = null; }      // the seat is taken
+  if (o.to && o.to !== d.link.id) { if (!d.host && !d.foe) { d.msg = 'Ce salon est complet.'; room(); } return; }
+  const num = (v, max) => Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0, was = d.foe, f = { i: o.i, n: NAMEOF(o.n), v: num(o.v, 9999), p: String(o.p), r: num(o.r, 2e9), s: num(o.s, 1e8), l: num(o.l, 7), hp: num(o.hp, 30), mx: num(o.mx, 30), u: !!o.u, res: null, seed: 0 };
+  if (o.p === 'left') { if (was) { d.gone = f.n; if (was.res || was.p !== 'play') d.foe = was.res ? was : null; else { was.p = 'left'; } if (screen === 'room') { d.ready = 0; d.msg = f.n + ' a quitté le salon.'; snd.play('drop'); if (!d.host) { d.m = null; } room(); } else if (screen === 'count') stopCount(f.n + ' a quitté le salon.'); else if (screen === 'vsEnd') wait1(); } return; }
+  const over = d.over?.seed ?? sim?.vs?.seed; if (o.last && o.last.seed === over) { const c = decode(encode({ seed: 1, ship: 'hayabusa', world: 0, level: 'normal', v: 1, a: { ...o.last.res, n: f.n }, b: null })); if (typeof c === 'object') f.res = c.a; }
+  const m = okMatch(o.m); if (!d.host && m && m.seed !== d.last?.seed) { d.next = m; if ((d.p === 'room' || d.p === 'count') && m.seed !== d.m?.seed) { d.m = m; d.ready = 0; } }
+  if (was && was.p === 'play' && f.p === 'play' && d.p === 'play') { if (f.hp < was.hp) flashGoal(); }
+  if (was?.p === 'play' && f.p === 'done' && d.p === 'play' && sim?.state === 'room') { big(f.n + (f.res?.win ? ' a fini' : ' est tombé'), sim.score > f.s ? 'Tu es devant !' : 'Encore ' + fmt(f.s - Math.round(sim.score)) + ' points à rattraper'); snd.play(sim.score > f.s ? 'ready' : 'drop'); }
+  d.foe = f; d.heard = now(); d.gone = ''; if (!was) { snd.play('coin'); d.msg = ''; tell1(); }
+  if (d.host) { if (d.p === 'room' && screen === 'room' && d.ready === d.m.seed && f.r === d.m.seed) count(3600); }
+  else if ((o.p === 'count' || o.p === 'play') && d.p === 'room' && screen === 'room' && d.m && m?.seed === d.m.seed && d.ready === d.m.seed) count(o.p === 'play' ? 900 : num(o.g, 3600));
+  if (screen === 'room') room(); else if (screen === 'vsEnd' && d.over) wait1();
+}
+function room(first) {
+  const d = duel; if (!d || screen !== 'room') return; const f = alone() ? null : d.foe, m = d.m, up = d.link.up; if (d.foe && !f && d.p === 'room') { d.foe = null; d.ready = 0; }
+  if (first) { $('roCode').textContent = d.code; $('roCode').hidden = $('roSend').hidden = !d.host; $('roOut').hidden = true; $('roSend').textContent = 'ENVOYER LE CODE'; $('roHost').hidden = !d.host; $('roGuest').hidden = d.host; delete seen.room; if (d.host) { pickShip(); hostBar(); } }
+  const old = f && f.v !== VERSION, state = d.msg || (!up ? (now() - d.born > 12000 ? 'Pas de connexion. Vérifie ton réseau.' : 'Connexion...') : !f ? (d.host ? 'En attente de ton adversaire...' : now() - d.born > 14000 ? 'Personne ici. Vérifie le code, et que l’autre a bien son salon ouvert.' : 'Recherche du salon...') : old ? 'Vos deux applis n’ont pas la même version. Mettez-les à jour.' : f.p === 'done' ? f.n + ' regarde le résultat...' : !m ? 'Préparation...' : d.ready === m.seed ? 'En attente de ' + f.n + '...' : f.r === m.seed ? f.n + ' est prêt. Et toi ?' : 'Appuyez tous les deux sur « Prêt ».');
+  const key = [state, d.n, f?.n, f?.r, d.ready, m?.seed, m?.ship, d.link.which].join('|'); if (seen.room === key) return; seen.room = key; if (d.msg) { clearTimeout(d.mt); d.mt = setTimeout(() => { if (duel === d) { d.msg = ''; room(); } }, 4000); }
+  $('roLead').textContent = d.host ? 'Donne ce code à ton adversaire.' : 'Salon ' + d.code; $('roState').textContent = caps(state); $('roLine').textContent = `Liaison : ${up} relais sur ${d.link.relays.length || 6}` + (up ? ' (' + d.link.which + ')' : '') + (d.link.bad ? ' - envoi : ' + d.link.bad : ''); const seat = (n, r) => `<div class="${n ? r ? 'ok' : 'in' : ''}"><b>${n || '...'}</b><span class="ar">${n ? r ? 'PRET !' : 'PAS ENCORE PRET' : 'PLACE LIBRE'}</span></div>`, mine = m && d.ready === m.seed;
+  $('roSeats').innerHTML = seat(d.n, mine) + seat(f?.n, m && f?.r === m.seed); if (!d.host) $('roGuest').innerHTML = m ? `<i></i><img src="img/${m.ship}.png" alt=""><p><b class="ar">${caps(SHIPS[m.ship].name)}</b><span>${WORLDS[m.world].name}, ${m.level}</span></p><i></i>` : ''; $('roGuest').hidden = d.host || !m;
+  $('roReady').disabled = !f || !m || old; $('roReady').textContent = mine ? 'ANNULER' : 'JE SUIS PRET'; $('roReady').classList.toggle('on', !!mine);
+}
+function hostBar() {
+  const B = [...$('roWorld').children], put = () => { B.slice(0, 3).forEach((b, i) => { b.disabled = !gate(i); b.setAttribute('aria-pressed', i === duel.m.world); }); $('roLv').innerHTML = 'NIVEAU<br>' + caps(duel.m.level); }, redo = () => { snd.play('tap'); duel.m = newMatch(); duel.ready = 0; put(); tell1(); room(); };
+  B.slice(0, 3).forEach((b, i) => { b.onclick = () => { vsW = i; redo(); }; }); $('roLv').onclick = () => { vsL = LV[(LV.indexOf(duel.m.level) + 1) % 3]; redo(); }; put();
+}
+function count(ms) {                                 // both phones count down together
+  const d = duel; d.p = 'count'; d.at = now() + ms; tell1(); scene.reset(); scene.setSky(d.m.world * 7); show('count'); $('coWho').textContent = `${d.n} contre ${d.foe.n}`; $('coSub').textContent = `${caps(SHIPS[d.m.ship].name)} - ${caps(WORLDS[d.m.world].name)}`; let last = 9; clearInterval(d.clock);
+  const step = () => { if (duel !== d || screen !== 'count') return clearInterval(d.clock); const n = Math.ceil((d.at - now() - 600) / 1000); if (n !== last && n <= 3) { last = n; $('coN').textContent = n > 0 ? n : 'GO'; $('coN').className = 'mono'; void $('coN').offsetWidth; $('coN').className = 'mono pop'; snd.play(n > 0 ? 'count' : 'countgo'); buzz(n > 0 ? 25 : 80); } if (now() >= d.at) { clearInterval(d.clock); d.p = 'play'; d.res = null; d.over = null; d.passed = 0; begin(null, null, null, { ...d.m, v: VERSION, split: [], me: d.n, live: 1 }); tell1(); } }; d.clock = setInterval(step, 40); step();
+}
+function stopCount(msg) { const d = duel; clearInterval(d.clock); d.p = 'room'; d.ready = 0; d.msg = msg; if (!d.host) d.m = d.next || d.m; show('room'); room(true); }
+function flashGoal() { const G = $('goal'); G.classList.remove('hot'); void G.offsetWidth; G.classList.add('hot'); }
+function foeBar(s) {                                 // the other pilot, live, in the corner of the screen
+  const d = duel, f = d?.foe; if (!f) { set('goal', '', () => { $('goal').hidden = true; }); return; } const cut = f.p !== 'done' && (f.p === 'left' || quiet()), me = Math.round(s.score), ahead = me > f.s;
+  set('goal', [f.s, f.l, f.hp, f.p, cut, ahead].join(), () => { const G = $('goal'); G.hidden = false; G.innerHTML = `${caps(f.n)} <b class="${ahead ? '' : 'bad'}">${fmt(f.s)}</b><br>${f.p === 'done' ? (f.res?.win ? 'BOSS VAINCU' : 'TERMINE') : f.p === 'left' ? 'A QUITTE' : cut ? 'COUPURE...' : f.p === 'play' ? `SALLE ${f.l} - COQUE ${f.hp}` : ''}`; });
+  const side = ahead ? 1 : -1; if (s.state === 'room' && s.t > 20 && d.side && side !== d.side && now() - (d.swap || -1e9) > 12000) { d.swap = now(); if (ahead) { snd.play('ready'); big('Devant !', 'Tu dépasses ' + f.n); } else { snd.play('drop'); big('Attention', f.n + ' te dépasse'); } } d.side = side;
+}
+function closeLive(win) {
+  const s = sim, V = s.vs, d = duel, r = { n: V.me, score: Math.round(s.score), room: s.step7 + 1, win: !!win, hits: Math.min(99, s.hits.length), t: Math.round(s.t), split: V.split.slice(0, 7) }; prog.last = r.score; prog.bank += Math.round(s.gems); keep(); snd.mode = 'menu';
+  bilan(`1 vs 1 en direct, ${r.n} ${r.score}${d?.foe ? ` contre ${d.foe.n} ${d.foe.s}` : ''} : ${win ? 'victoire' : 'arrêt'} ${WORLDS[s.world].id} salle ${r.room}, ${SHIPS[s.ship].name}`); if (!d) return duo(); d.res = r; d.last = { seed: V.seed, res: r }; d.p = 'done'; d.ready = 0; d.end = now(); d.over = { seed: V.seed, ship: V.ship, world: V.world, level: V.level, v: VERSION, [d.host ? 'a' : 'b']: r }; sim = null; tell1(); show('vsEnd'); snd.play(win ? 'win' : 'over'); wait1(true);
+}
+function wait1(first) {                              // my match is over: watch the other one finish, then the same verdict on both phones
+  const d = duel, o = d?.over; if (!o || o.shown) return; const f = d.foe, side = d.host ? 'b' : 'a', lost = !f || f.p === 'left' || now() - d.heard > 32000;
+  if (f?.res || (lost && now() - d.end > 1500)) { const last = f?.res || (f ? { n: f.n, score: f.s, room: Math.max(1, f.l), win: false, hits: 0, t: 0, split: [] } : null); if (!last) { o.shown = 1; return duo('Ton adversaire est parti avant le début.'); } o[side] = last; o.shown = 1; const m = o.a.score && o.b.score ? merge(prog.vs, { seed: o.seed, ship: o.ship, world: o.world, level: o.level, v: o.v, a: o.a, b: o.b, live: 1 }) : { ...o, live: 1 }; keep(); d.fin = 1; result(m, d.host ? 'a' : 'b'); if (!f?.res) $('veP').textContent = `${last.n} a quitté : son dernier score connu compte.`; return; }
+  if (first) { $('veT').textContent = 'Terminé'; $('veRooms').innerHTML = ''; $('veTally').textContent = ''; $('veIn').hidden = true; $('veCopy').hidden = false; $('veCopy').textContent = 'COPIER LE BILAN'; $('veSend').hidden = true; $('veHere').hidden = true; delete seen.wait; }
+  const me = d.res; set('wait', [f.s, f.l, f.hp, f.p].join(), () => { $('veP').textContent = `${f.n} joue encore${f.s > me.score ? ', et il est passé devant...' : ` : il lui manque ${N(me.score - f.s)} points.`}`; const box = (n, sc, sub, w) => `<div class="${w ? 'w' : ''}"><b>${n}</b><u class="ar">${fmt(sc)}</u><span>${sub}</span></div>`; $('veDuel').innerHTML = box(me.n, me.score, 'Terminé', me.score >= f.s) + box(f.n, f.s, `Salle ${f.l} sur 7<br>Coque ${f.hp} sur ${f.mx}`, f.s > me.score); });
+}
+function again1() {                                  // rematch: same room, new match, both must be ready again
+  const d = duel; if (!d) return duo(); d.p = 'room'; d.ready = 0; d.over = null; d.res = null; d.fin = 0; d.born = now(); d.msg = ''; if (d.host) d.m = newMatch(); else d.m = d.next && d.next.seed !== d.last?.seed ? d.next : null; sim = null; scene.reset(); scene.setSky(4); show('room'); room(true); tell1();
+}
 // ---------- missions: rescue, defence, story ----------
 const legOf = s => s.q.id === 'garder' ? 'Assaut ' + (s.at + 1) : s.q.id === 'sauver' ? `Salle ${s.at + 1} sur 9` : `Étape ${s.at + 1} sur 3`;
 const mine = () => ORDER.filter(k => prog.owned.includes(k));
 function pickShip() {                                  // the same little chooser on both mission screens
-  const S = SHIPS[prog.ship]; for (const r of document.querySelectorAll('.pickship')) {
+  const S = SHIPS[prog.ship]; for (const r of document.querySelectorAll('.pickship[data-ship]')) {
     r.innerHTML = `<button class="arrow" aria-label="Vaisseau précédent"></button><img src="img/${prog.ship}.png" alt=""><p><b class="ar">${caps(S.name)}</b><span>${S.role}</span></p><button class="arrow r" aria-label="Vaisseau suivant"></button>`;
-    [r.firstChild, r.lastChild].forEach((b, i) => { b.onclick = () => { const l = mine(); prog.ship = l[(l.indexOf(prog.ship) + (i ? 1 : -1) + l.length) % l.length]; keep(); snd.play('tap'); pickShip(); }; });
+    [r.firstChild, r.lastChild].forEach((b, i) => { b.onclick = () => { const l = mine(); prog.ship = l[(l.indexOf(prog.ship) + (i ? 1 : -1) + l.length) % l.length]; keep(); if (screen === 'room' && duel?.host) { duel.m = newMatch(); duel.ready = 0; tell1(); room(); } snd.play('tap'); pickShip(); }; });
   }
 }
 let mission = 'sauver', chat = null;
@@ -277,11 +351,17 @@ $('copy').onclick = async () => { const r = $('report'); try { await copyText(r.
 const tap = (id, f) => $(id).addEventListener('click', () => { snd.start(); snd.play('tap'); f(); });
 const coin = () => { credit++; snd.play('coin'); buzz(30); place = -1; hangar(); };
 tap('play', coin); tap('demo', coin); tap('resume', () => begin(checkpoint)); tap('again', () => { credit++; snd.play('coin'); const q = sim?.q; if (q) { if (q.id !== 'histoire') return begin(null, null, { mode: q.id }); const won = $('again').textContent !== 'REJOUER'; return won ? tell(q.ch + 1) : begin(null, null, { mode: 'histoire', ch: q.ch }); } sim?.daily ? begin(null, dailyOf(sim.daily)) : begin(); });
-tap('openVs', () => versus()); tap('vsHome', home); tap('vsGo', () => { const n = named('vsName'); if (!n) return; prog.nick = n; keep(); credit++; snd.play('coin'); fresh1({ ship: prog.ship, world: vsW, level: vsL, me: n }); });
-tap('vsBack', () => { const r = store.get('vsrun', null); r ? begin(r.save, null, null, r.V) : versus(); }); $('vsName').addEventListener('change', () => { const n = clean($('vsName').value); if (n) { prog.nick = n; keep(); } }); for (const i of ['vsName', 'vaName']) $(i).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+tap('openVs', () => duo()); tap('vsHome', () => duo()); tap('duHome', () => { leave(); home(); }); tap('duLate', () => versus());
+const seat = go => { const n = named('duName'); if (!n) return; prog.nick = n; keep(); if (!canLive()) return duo('Le direct ne marche que dans l’appli.'); snd.start(); snd.play('coin'); go(); };
+tap('duNew', () => seat(() => enter(true, newCode()))); tap('duJoin', () => seat(() => { show('join'); $('joCode').value = ''; $('joMsg').hidden = true; })); tap('joBack', () => duo());
+const joinIt = t => { const c = readCode(t); if (c) return enter(false, c); $('joMsg').hidden = false; $('joMsg').textContent = 'Il faut les cinq lettres du code.'; snd.play('tink'); }; tap('joGo', () => { $('joCode').blur(); joinIt($('joCode').value); }); tap('joPaste', async () => { let t = ''; try { t = app ? app.paste() : await navigator.clipboard.readText(); } catch { } joinIt(t); });
+tap('roSend', () => send(`Vikotoryu, 1 vs 1 en direct : ${duel.n} t’attend ! Ouvre l’appli, 1 VS 1, puis Rejoindre un salon, et entre le code ${duel.code}`, 'roSend', 'roOut')); tap('roQuit', () => duo());
+tap('roReady', () => { const d = duel; if (!d?.m) return; snd.play(d.ready === d.m.seed ? 'tap' : 'ready'); d.ready = d.ready === d.m.seed ? 0 : d.m.seed; tell1(); room(); if (d.host && d.foe?.r === d.m.seed && d.ready === d.m.seed && !alone()) count(3600); });
+addEventListener('visibilitychange', () => { if (!document.hidden) { duel?.link.kick(); setTimeout(tell1, 400); } }); addEventListener('online', () => duel?.link.kick()); addEventListener('pagehide', () => { if (duel && duel.p !== 'room') tell1(); }); tap('vsGo', () => { const n = named('vsName'); if (!n) return; prog.nick = n; keep(); credit++; snd.play('coin'); fresh1({ ship: prog.ship, world: vsW, level: vsL, me: n }); });
+tap('vsBack', () => { const r = store.get('vsrun', null); r ? begin(r.save, null, null, r.V) : versus(); }); $('vsName').addEventListener('change', () => { const n = clean($('vsName').value); if (n) { prog.nick = n; keep(); } }); for (const i of ['vsName', 'vaName', 'duName', 'joCode']) $(i).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 tap('vsPaste', async () => { let t = ''; try { t = app ? app.paste() : await navigator.clipboard.readText(); } catch { } const no = got(t || ''); if (!no) return; $('vsIn').hidden = false; $('vsIn').value = ''; $('vsMsg').hidden = false; $('vsMsg').textContent = t && t.includes('VS1.') ? no : 'Copie le message reçu, puis appuie de nouveau. Ou colle-le dans ce cadre.'; }); $('vsIn').addEventListener('input', () => { const no = got($('vsIn').value); if (no) $('vsMsg').textContent = no; });
 tap('vaLater', () => versus()); tap('vaGo', () => { const n = named('vaName'); if (!n) return; if (n.toLowerCase() === ask.a.n.toLowerCase()) { $('vaWho').textContent = `${ask.a.n}, c’est déjà le nom de ton adversaire.`; return; } if (store.get('vsrun', null)) return versus(); if (!prog.nick) prog.nick = n; keep(); credit++; snd.play('coin'); begin(null, null, null, { seed: ask.seed, ship: ask.ship, world: ask.world, level: ask.level, v: ask.v, a: ask.a, me: n, split: [] }); });
-tap('veSend', () => send(words(shownVs), 'veSend', 'veIn')); tap('veBack', () => versus()); tap('veCopy', async () => { try { await copyText($('report').value); $('veCopy').textContent = 'BILAN COPIE'; } catch { const r = $('veIn'); r.value = $('report').value; r.hidden = false; r.focus(); r.select(); } });
+tap('veSend', () => shownVs?.live ? again1() : send(words(shownVs), 'veSend', 'veIn')); tap('veBack', () => duel || shownVs?.live || shownVs?.b ? duo() : versus()); tap('veCopy', async () => { try { await copyText($('report').value); $('veCopy').textContent = 'BILAN COPIE'; } catch { const r = $('veIn'); r.value = $('report').value; r.hidden = false; r.focus(); r.select(); } });
 tap('veHere', () => { const m = shownVs; if (!m.b) { prog.nick = m.a.n; return asked(m); } vsW = m.world; vsL = m.level; if (prog.owned.includes(m.ship)) prog.ship = m.ship; versus('Revanche ! Choisis le terrain, et lance ton défi.'); });
 tap('openStory', story); tap('openSave', () => quest('sauver')); tap('openHold', () => quest('garder')); tap('qBack', home); tap('stBack', home); tap('qGo', () => { credit++; snd.play('coin'); begin(null, null, { mode: mission }); }); $('tkSkip').addEventListener('click', e => { e.stopPropagation(); snd.play('tap'); endTalk(); }); $('talk').addEventListener('click', () => { snd.start(); snd.play('tap'); nextLine(); });
  tap('openDaily', daily); tap('dyGo', () => { credit++; snd.play('coin'); begin(null, dailyOf(day())); }); tap('dyBack', home); tap('dyShare', share); tap('finGo', () => show('end')); tap('home', afterEnd); tap('quit', () => { if (!sim?.vs) return home(); if ($('quit').textContent !== 'SUR ?') { $('quit').textContent = 'SUR ?'; return; } finish(false); }); tap('cont', resume); $('pause').onclick = pause; tap('back', home); [...$('from').children].slice(0, 3).forEach((b, i) => { b.onclick = () => { prog.from = i; keep(); snd.play('tap'); scene.setSky([3, 9, 15][i]); bay(); }; }); tap('launch', launch); tap('danger', pact); tap('pcBack', hangar); tap('pcNone', () => { prog.pact = {}; keep(); clauses(); }); tap('tipX', () => { if (sim) { sim.guide = 0; sim.enemies = []; sim.foe.n = 0; sim.waveT = 1; lesson(); } }); tap('tuto', () => { prog.tuto = 1; keep(); $('tuto').textContent = 'PRETE POUR TA PROCHAINE PARTIE'; }); tap('openScores', () => { place = -1; scores(); }); tap('closeScores', home);
@@ -303,12 +383,12 @@ tap('saveIn', async () => { let t = ''; try { t = app ? app.paste() : await navi
 $('saveT').addEventListener('input', () => { if (unpack($('saveT').value)) took(); });
 function back() {                                    // the Android back button; false lets the app close
   if (!$('recap').hidden) $('recap').hidden = true; else if (!$('set').hidden) $('set').hidden = true;
-  else if (screen === 'play') pause(); else if (screen === 'pause') resume(); else if (screen === 'fin') show('end'); else if (screen === 'pact') hangar(); else if (screen === 'talk') endTalk(); else if (screen === 'vsAsk' || screen === 'vsEnd') versus(); else if (screen === 'end' && sim?.q) afterEnd(); else if (['hangar', 'scores', 'daily', 'end', 'demo', 'quest', 'story', 'vs'].includes(screen)) home(); else if (screen === 'title' || screen === 'load') return false;
+  else if (screen === 'play') pause(); else if (screen === 'pause') resume(); else if (screen === 'fin') show('end'); else if (screen === 'pact') hangar(); else if (screen === 'talk') endTalk(); else if (screen === 'vsAsk' || screen === 'vs') versus(); else if (['vsEnd', 'room', 'join'].includes(screen)) duo(); else if (screen === 'end' && sim?.q) afterEnd(); else if (['hangar', 'scores', 'daily', 'end', 'demo', 'quest', 'story', 'duo'].includes(screen)) home(); else if (screen === 'title' || screen === 'load') return false;
   return true;
 }
 if (app) $('full').hidden = true;
 // ---------- updates: the Android side does the work, this only tells the player ----------
-export const VERSION = 14;
+export const VERSION = 15;
 let fresh = null, looked = performance.now();
 // Android keeps the app alive in the background, so looking only at start-up is not enough: look again on every return
 function seek() { if (!app?.check || fresh || performance.now() - looked < 45000) return; looked = performance.now(); app.check(); }
@@ -346,7 +426,7 @@ function hud(force) {
   const fly = s.dragons.length ? Math.max(0, 1 - s.dragons[0].t / s.st.uTime) : 0, full = s.charge >= 1, part = full ? (s.st.uStock > 1 ? s.charge - 1 : 1) : s.charge, state = fly ? 'fly' : full ? 'ready' : 'load';
   set('arc', Math.floor((fly || part) * 12 + 1e-6), v => arc.style.strokeDasharray = v ? Array(v).fill('15.85 3').join(' ') + ' 0 999' : '0 999'); set('fill', full ? 100 : Math.floor(s.charge * 100), v => { $('ultF').style.clipPath = `inset(${100 - v}% 0 0 0)`; });
   set('ustate', state, v => { $('ult').classList.toggle('ready', v === 'ready'); $('ult').classList.toggle('fly', v === 'fly'); }); set('ulv', state === 'fly' ? '' : full ? 'PRET' : Math.floor(s.charge * 100) + '%', v => { $('ulv').textContent = v; }); set('ustock', full && s.st.uStock > 1 ? 'x' + Math.floor(s.charge) : '', v => { $('uls').textContent = v; $('uls').hidden = !v; });
-  if (s.vs?.a) { const o = s.vs.a, L = rival(s), over = s.score > o.score; set('goal', 'vs' + s.step7 + over + (s.score > L), () => { const G = $('goal'); G.hidden = false; G.innerHTML = over ? `<b>DEVANT ${caps(o.n)}</b><br>${fmt(o.score)}` : `${caps(o.n)} <b class="${s.score > L ? '' : 'bad'}">${fmt(L)}</b><br>${s.step7 < o.split.length ? 'FIN DE SALLE ' + (s.step7 + 1) : 'SCORE FINAL'}`; }); if (over && !s.vs.passed && s.state === 'room') { s.vs.passed = 1; snd.play('ready'); buzz([30, 30, 90]); big('Devant !', 'Tu dépasses ' + o.n); } } else set('goal', s.goal ? s.goal + [s.inn.reduce((a, o) => a + (o.st === 'tail'), 0), s.saved, s.lost, s.wall, s.at] : '', v => { const G = $('goal'); G.hidden = !v; if (v) G.innerHTML = s.goal === 'sauver' ? `A BORD <b>${s.inn.reduce((a, o) => a + (o.st === 'tail'), 0)}</b> SAUVES <b>${s.saved}</b><br>DISPARUS <b class="${s.lost > s.q.lim * 0.6 ? 'bad' : ''}">${s.lost}/${s.q.lim}</b>` : `BARRIERE <b class="${s.wall < s.wallMax * 0.35 ? 'bad' : ''}">${s.wall}/${s.wallMax}</b>${s.q.endless ? `<br>ASSAUT <b>${s.at + 1}</b>` : ''}`; });
+  if (s.vs?.live) foeBar(s); else if (s.vs?.a) { const o = s.vs.a, L = rival(s), over = s.score > o.score; set('goal', 'vs' + s.step7 + over + (s.score > L), () => { const G = $('goal'); G.hidden = false; G.innerHTML = over ? `<b>DEVANT ${caps(o.n)}</b><br>${fmt(o.score)}` : `${caps(o.n)} <b class="${s.score > L ? '' : 'bad'}">${fmt(L)}</b><br>${s.step7 < o.split.length ? 'FIN DE SALLE ' + (s.step7 + 1) : 'SCORE FINAL'}`; }); if (over && !s.vs.passed && s.state === 'room') { s.vs.passed = 1; snd.play('ready'); buzz([30, 30, 90]); big('Devant !', 'Tu dépasses ' + o.n); } } else set('goal', s.goal ? s.goal + [s.inn.reduce((a, o) => a + (o.st === 'tail'), 0), s.saved, s.lost, s.wall, s.at] : '', v => { const G = $('goal'); G.hidden = !v; if (v) G.innerHTML = s.goal === 'sauver' ? `A BORD <b>${s.inn.reduce((a, o) => a + (o.st === 'tail'), 0)}</b> SAUVES <b>${s.saved}</b><br>DISPARUS <b class="${s.lost > s.q.lim * 0.6 ? 'bad' : ''}">${s.lost}/${s.q.lim}</b>` : `BARRIERE <b class="${s.wall < s.wallMax * 0.35 ? 'bad' : ''}">${s.wall}/${s.wallMax}</b>${s.q.endless ? `<br>ASSAUT <b>${s.at + 1}</b>` : ''}`; });
   shopOf(s);
   const duel = !s.boss && s.mini && s.miniHp > 0; set('boss', (!!s.boss || !!duel) && s.state === 'room', v => { $('bossbar').hidden = !v; }); if (duel) set('bhp', Math.round(s.miniHp * 200), v => { bossB.style.transform = `scaleX(${v / 200})`; }); if (s.boss) set('bhp', Math.max(0, Math.round(s.boss.hp / s.boss.max * 200)), v => { bossB.style.transform = `scaleX(${v / 200})`; });
 }
@@ -382,7 +462,7 @@ function react() {
       case 'bossWarn': snd.play('warn'); break;
       case 'voice': snd.voice(e.k, e.a); break; case 'land': snd.voice('toad', 'land'); buzz(35); break; case 'charge': if (!e.mute) snd.play('charge'); break;
       case 'ready': snd.play('ready'); buzz(25); if (!prog.taught) { prog.taught = 1; keep(); big('Dragon', touch ? 'Touche son bouton ou pose un second doigt' : 'Appuie sur Espace'); } break;
-      case 'clear': snd.play('clear'); if (sim.vs) { sim.vs.split[sim.step7] = Math.round(sim.score); if (sim.vs.a) { const d = Math.round(sim.score) - rival(sim); big('Bravo', `${d >= 0 ? '+' : '-'}${fmt(Math.abs(d))} sur ${sim.vs.a.n}`); break; } } big('Bravo', sim.goal === 'sauver' ? 'Tout le monde à bord' : sim.goal === 'garder' ? 'La barrière tient' : sim.roomHits ? 'Salle nettoyée' : 'Sans une égratignure'); break;
+      case 'clear': snd.play('clear'); if (sim.vs) { sim.vs.split[sim.step7] = Math.round(sim.score); if (sim.vs.live && duel?.foe) { const d = Math.round(sim.score) - duel.foe.s; big('Bravo', `${d >= 0 ? '+' : '-'}${fmt(Math.abs(d))} sur ${duel.foe.n}`); break; } if (sim.vs.a) { const d = Math.round(sim.score) - rival(sim); big('Bravo', `${d >= 0 ? '+' : '-'}${fmt(Math.abs(d))} sur ${sim.vs.a.n}`); break; } } big('Bravo', sim.goal === 'sauver' ? 'Tout le monde à bord' : sim.goal === 'garder' ? 'La barrière tient' : sim.roomHits ? 'Salle nettoyée' : 'Sans une égratignure'); break;
       case 'choice': choice(); break; case 'route': route(); break;
       default: snd.play(e.t);
     }
@@ -402,7 +482,7 @@ function frame(ms) {
   if (screen === 'fin') return scene.dawn(dt, sim.st.kind);
   if (screen === 'end' && scene.skyI === -2) return scene.dawn(dt, sim.st.kind);
   if (screen === 'talk') { typing(dt); return scene.still(dt); }
-  if (screen === 'quest' || screen === 'story' || screen === 'vs' || screen === 'vsAsk' || screen === 'vsEnd' || screen === 'hangar' || screen === 'scores' || screen === 'daily' || screen === 'pact' || !sim) return scene.still(dt);
+  if (screen === 'quest' || screen === 'story' || screen === 'vs' || screen === 'vsAsk' || screen === 'vsEnd' || ['duo', 'join', 'room', 'count'].includes(screen) || screen === 'hangar' || screen === 'scores' || screen === 'daily' || screen === 'pact' || !sim) return scene.still(dt);
   if (screen === 'pause' || screen === 'choice' || screen === 'route') return scene.draw(sim, 1, 0, 0);
   if (screen === 'end') return scene.draw(sim, 1, dt * 0.4, 0.5);
   const s = sim; stop -= dt; warp = Math.max(0, warp - dt);
@@ -423,4 +503,4 @@ if (!P) $('loadT').textContent = 'LE JEU N’A PAS PU SE CHARGER. RECHARGE LA PA
 else new P.Game({ type: P.AUTO, parent: 'game', width: Math.round(W * res), height: Math.round(H * res), backgroundColor: '#0a0610', banner: false, pixelArt: true, roundPixels: false, powerPreference: 'high-performance', scale: { mode: P.Scale.NONE }, input: false, audio: { noAudio: true }, scene: makeScene(P, host) });
 window.claude?.hot?.snapshot?.(() => ({ run: checkpoint })); window.claude?.hot?.ready?.(d => { if (!checkpoint && d?.run) { checkpoint = d.run; if (screen === 'title') home(); } });
 export { sim as _sim, begin as _begin };
-window.__viko = { hangar, demo, scores, prog, bay, set shown(v) { shown = v; }, get sim() { return sim; }, get screen() { return screen; }, finish, get frames() { return frames; }, faults, recap, home, daily, dailyOf, versus, got, words, get match() { return shownVs; }, quest, story, tell, talk, nextLine, get chat() { return chat; }, get scene() { return scene; }, get lite() { return lite; }, setLite, begin, back, pack, unpack, update };
+window.__viko = { hangar, demo, scores, prog, bay, set shown(v) { shown = v; }, get sim() { return sim; }, get screen() { return screen; }, finish, get frames() { return frames; }, faults, recap, home, daily, dailyOf, duo, get duel() { return duel; }, versus, got, words, get match() { return shownVs; }, quest, story, tell, talk, nextLine, get chat() { return chat; }, get scene() { return scene; }, get lite() { return lite; }, setLite, begin, back, pack, unpack, update };
