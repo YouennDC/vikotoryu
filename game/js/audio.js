@@ -85,6 +85,8 @@ export class Audio {
       case 'fold': H(t, 0.22, 0.4, S, 'highpass', 1800, 5200); T('square', 320, 900, t, 0.14, 0.12, S, { cut: 2400 }); break;
       case 'lure': T('sine', 1300, 700, t, 0.16, 0.08, S); T('sine', 1950, 1050, t + 0.03, 0.16, 0.05, S); break;
       case 'blast': H(t, 0.16, 0.26, S, 'lowpass', 1500, 120); T('sine', 150, 50, t, 0.14, 0.24, S); break;
+      case 'reborn': H(t, 1, 0.7, S, 'bandpass', 500, 2600, 1); [57, 64, 69, 76, 81].forEach((m, i) => T('sawtooth', N(m), N(m), t + i * 0.09, 0.5, 0.14, S, { cut: 2600 })); break;
+      case 'unform': T('triangle', 1300, 420, t, 0.35, 0.2, S); H(t, 0.3, 0.25, S, 'highpass', 5200, 1800); break;
       case 'roar': H(t, 1, 0.8, S, 'bandpass', 900, 200, 0.9); T('sawtooth', 210, 60, t, 0.9, 0.45, S, { cut: 2400, cut1: 300, q: 6 }); break;
       case 'tink': T('square', 2600 * r, 2100, t, 0.03, 0.03, S); break;
       case 'web': T('triangle', 1500, 500, t, 0.09, 0.12, S); break;

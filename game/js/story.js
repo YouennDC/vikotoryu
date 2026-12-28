@@ -22,6 +22,7 @@ export const LINES = [
   ]],
   [[
     ['hana', 'La station Kuroboshi bloque la route. Deux gardiens la protègent : les jumeaux Kagami.'],
+    ['hana', 'Méfie-toi : Kuroda a repeint ses machines, et il leur a appris d’autres attaques.'],
     ['genzo', 'Quand l’un tombe, l’autre devient fou. Garde ton dragon pour ce moment.'],
     ['viko', 'Compris, papa.'],
   ], [
@@ -80,4 +81,10 @@ export const LINES = [
     ['genzo', 'Viko et Ryu. Ça sonne bien.'],
     ['genzo', 'Attends... Tu entends, au loin ? C’est Hoshi. Elle rentre.'],
   ]],
+];
+// only when the whole story was finished in normal or harder: the ship that is a dragon
+export const GIFT = [
+  ['genzo', 'Elle se pose... Hoshi, ma belle. Tu n’as pas changé.'],
+  ['viko', 'Papa, elle me regarde.'],
+  ['genzo', 'Elle a choisi, Viko. Ce sera toi. Monte : à deux, vous ne ferez plus qu’un.'],
 ];

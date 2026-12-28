@@ -1,6 +1,6 @@
 import sys,json; sys.path.insert(0,'.')
-from kit import *; import sprites,dragons,sky,os,fauna,jungle,metro,city,duel,pact,modes
-S={**sprites.S,**dragons.D,**{k:v for k,v in fauna.F.items() if k not in('wasp0','wasp1')},**metro.M,**duel.U,**pact.U,**modes.M}
+from kit import *; import sprites,dragons,sky,os,fauna,jungle,metro,city,duel,pact,modes,alt
+S={**sprites.S,**dragons.D,**{k:v for k,v in fauna.F.items() if k not in('wasp0','wasp1')},**metro.M,**duel.U,**pact.U,**modes.M,**alt.H}
 from sprites import tiny
 for n,(a,b,c) in {'kabuto':('#8a5a1c','#ffd24a','#fff3ae'),'kumo':('#1f4b96','#66bdf0','#ffffff')}.items(): S['shot_'+n]=tiny(['..aa..','.abba.','abccba','abccba','.abba.','..aa..'],{'a':a,'b':b,'c':c})
 S['shot_hebi']=tiny(['.a.','aba','bcb','bcb','aba','.a.'],{'a':'#437f16','b':'#b6ec48','c':'#ffffff'})
@@ -8,6 +8,7 @@ S['spore']=tiny(['..mmmmmm..','.mppmmppm.','mppppppppm','mpmpwwpmpm','mpppwwwppm
 si=tiny(['...mmmm...','.mmpppppm.','mppwwwwppm','mpww..wwpm','mpw....wpm','mpw....mpm','mpm.....mm','mm........'],{'m':'#a3004f','p':'#ff2e88','w':'#ffffff'})
 for i in range(8): S[f'sickle_{i}']=rot(si,i*45,16);
 # four families of enemies, four inks; all keep a dark ring and a white heart
+S.update(alt.all_alt(S))
 INK=[None,('#1d5200','#7dff2a'),('#7a2400','#ff7414'),('#3d1592','#b06cff')]
 def ink(im,c):
     a=np.array(im.convert('RGBA')); 
@@ -38,7 +39,7 @@ open('/home/claude/vikotoryu/js/frames.js','w').write('// frames.js: where each 
 for n,im in sky.BG.items():
     if n.startswith('neb'): im.convert('RGB').quantize(64 if int(n[3:])<7 else 128,dither=0).save(f'{OUT}/{n}.png',optimize=True)
     else: im.save(f'{OUT}/{n}.png',optimize=True)
-for n in('hayabusa','genbu','tsubame','kage','kabuto','hebi','kumo','kitsune','karasu','kuma'): S[n].save(f'{OUT}/{n}.png')
+for n in('hayabusa','genbu','tsubame','kage','kabuto','hebi','kumo','kitsune','karasu','kuma','hoshi'): S[n].save(f'{OUT}/{n}.png')
 print(W,H,len(S)); 
 # ---------- card icons, 24 px cells ----------
 def ic(f):

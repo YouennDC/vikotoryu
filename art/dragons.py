@@ -1,6 +1,7 @@
 from kit import *
 # One dragon drawn once in neutral ramps, then coloured four ways. Side view, facing right.
 KIND={'fire':dict(body='red',belly='gold',mane='orange',horn='bone',eye='#fff3ae'),'ice':dict(body='teal',belly='white',mane='blue',horn='white',eye='#ffffff'),'bolt':dict(body='violet',belly='gold',mane='gold',horn='bone',eye='#ffffff'),'dark':dict(body='black',belly='violet',mane='violet',horn='red',eye='#ff8145'),'stone':dict(body='stone',belly='bone',mane='moss',horn='bone',eye='#6ef5dc'),'venom':dict(body='lime',belly='violet',mane='violet',horn='gold',eye='#ffffff'),'wind':dict(body='white',belly='aqua',mane='teal',horn='gold',eye='#ffd24a'),'mirage':dict(body='aqua',belly='white',mane='orange',horn='bone',eye='#ffffff'),'light':dict(body='gold',belly='white',mane='white',horn='orange',eye='#ffffff'),'iron':dict(body='steel',belly='ember',mane='red',horn='gold',eye='#ffb233')}
+NUIT=[hx(c) for c in '#080a26 #1a1f5e #3040a4 #5a78e6 #9cc4ff #f0faff'.split()]; R['nuit']=NUIT; KIND['star']=dict(body='nuit',belly='white',mane='gold',horn='gold',eye='#fff3ae')
 D={}
 def head(k):
     c=KIND[k]; s=Spr(56,46,3); P=lambda pts,r,**q:s.P(pts,r,mirror=False,**q)
