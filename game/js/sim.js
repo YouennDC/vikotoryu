@@ -140,7 +140,7 @@ export class Sim {
       while (p.length < 6) p.push(names.splice(Math.floor(r() * names.length), 1)[0]);
       this.plan.push(...p, 'boss'); this.left[n] = names[0];
     });
-    if (save) for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn']) if (save[k] !== undefined) this[k] = save[k];
+    if (save) for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt']) if (save[k] !== undefined) this[k] = save[k];
     if (save) this.rank.value = save.rank;
     this.shots = new Bullets(500, ['d', 'pc', 'last', 'life', 'w']); this.foe = new Bullets(1200, ['gz', 'k', 'age', 'a0', 'rg', 'sd', 'c']); this.foe.beam = o => this.addBeam(o);
     this.p = { x: W / 2, y: H * 0.78, px: W / 2, py: H * 0.78, tx: W / 2, ty: H * 0.78, inv: 1.5, fire: 0, mis: 0, phase: 0, orbA: 0, orbCd: [0, 0] };
@@ -175,7 +175,7 @@ export class Sim {
   emit(t, o = {}) { if (this.ev.length < 400) this.ev.push({ t, ...o }); }
   snapshot() {
     const o = { v: 2, ship: this.ship, seed: this.seed, level: this.level, adaptive: this.adaptive, rank: this.rank.value };
-    for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn']) o[k] = structuredClone(this[k]);
+    for (const k of ['up', 'score', 'room', 'hp', 'maxHp', 'charge', 't', 'kills', 'grazes', 'ultis', 'hits', 'gems', 'from', 'plan', 'left', 'mod', 'daily', 'alch', 'pact', 'reborn', 'dealt']) o[k] = structuredClone(this[k]);
     return o;
   }
 
