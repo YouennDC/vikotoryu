@@ -50,17 +50,18 @@ export class Link {                                  // on(message) for each not
   async open(code, onLine) {                         // the code gives both the meeting place and the key: relays see neither names nor scores
     const base = await crypto.subtle.importKey('raw', enc.encode('vikotoryu ' + code), 'PBKDF2', false, ['deriveBits']), bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('viko et ryu'), iterations: 120000 }, base, 512));
     this.key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']); this.topic = 'vikotoryu/' + Array.from(bits.slice(32, 44), b => b.toString(16).padStart(2, '0')).join('');
-    if (this.dead) return; let urls = RELAYS; try { urls = JSON.parse(localStorage.getItem('viko.relays')) || RELAYS; } catch { } this.relays = urls.map(u => new (u.startsWith('ws') ? Relay : Post)(u, this.topic, a => a ? this.read(a, !u.startsWith('ws')) : onLine?.()));
+    if (this.dead) return; let urls = RELAYS; try { urls = JSON.parse(localStorage.getItem('viko.relays')) || RELAYS; } catch { } this.relays = urls.map((u, i) => new (u.startsWith('ws') ? Relay : Post)(u, this.topic, a => a ? this.read(a, !u.startsWith('ws'), i) : onLine?.()));
   }
   get which() { return this.relays.map(r => r.up ? 1 : 0).join(''); }
   get bad() { return this.relays.map(r => r.bad).filter(Boolean).join(' '); }
   get up() { return this.relays.filter(r => r.up).length; }
-  async read(a, slow) {
-    try { const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, this.key, a.slice(12)))); if (this.dead || typeof o?.i !== 'string' || o.i === this.id || !(o.q > (this.seen[o.i] || 0))) return; this.seen[o.i] = o.q; this.slow = !!slow; if (!slow) this.fast = Date.now(); this.met = true; this.on(o); } catch { }      // not ours, or already heard through another relay
+  async read(a, slow, from) {
+    try { const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, this.key, a.slice(12)))); if (this.dead || typeof o?.i !== 'string' || o.i === this.id || !(o.q > (this.seen[o.i] || 0))) return; this.seen[o.i] = o.q; this.slow = !!slow; if (!slow) { this.fast = Date.now(); this.best = from; } this.met = true; this.on(o); } catch { }      // not ours, or already heard through another relay
   }
-  async send(o, key = '', eager = true) {              // key: what matters in this note; the slow road carries it only when that changed, or now and then
+  // a place in flight, many times a second: only through the relay that brings the other's news first
+  async send(o, key = '', eager = true, quick = false) {              // key: what matters in this note; the slow road carries it only when that changed, or now and then
     if (!this.key || this.dead) return; this.q++; const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(JSON.stringify({ ...o, i: this.id, q: this.q }))));
-    const a = new Uint8Array(12 + c.length); a.set(iv); a.set(c, 12); const pk = packet(0x30, [...str(this.topic), ...a]); for (const r of this.relays) if (r.up && !r.slow) r.put(pk);
+    const a = new Uint8Array(12 + c.length); a.set(iv); a.set(c, 12); const pk = packet(0x30, [...str(this.topic), ...a]); const one = quick && this.relays[this.best]?.up ? this.relays[this.best] : null; for (const r of this.relays) if (r.up && !r.slow && (!one || r === one)) r.put(pk); if (quick) return;
     const t = Date.now(); if (t - (this.fast || 0) > 5000 && (eager || this.met) && (key !== this.key1 || t - this.last1 > 8000)) { this.key1 = key; this.last1 = t; for (const r of this.relays) if (r.up && r.slow) r.put(a); }
   }
   kick() { for (const r of this.relays) r.kick(); }

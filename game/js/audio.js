@@ -103,6 +103,7 @@ export class Audio {
       case 'charge': T('sawtooth', 220, 880, t, 0.38, 0.05, S, { cut: 1800, a: 0.2 }); break;
       case 'dash': H(t, 0.45, 0.3, S, 'bandpass', 600, 3200, 2); break;
       case 'hurt': H(t, 0.5, 0.8, S, 'lowpass', 5000, 120); T('sawtooth', 320, 50, t, 0.5, 0.4, S, { cut: 1800, cut1: 200 }); this.dip(0.7); break;
+      case 'struck': H(t, 0.2, 0.4, S, 'lowpass', 3200, 300); T('square', 520, 160, t, 0.16, 0.12, S, { cut: 2400 }); break;
       case 'phaseHit': T('sine', 900, 180, t, 0.4, 0.35, S); H(t, 0.25, 0.3, S, 'highpass', 3000, 900); break;
       case 'phaseUp': T('sine', 500, 1000, t, 0.25, 0.16, S); break;
       case 'ready': [69, 76, 81, 88].forEach((m, i) => T('square', N(m), N(m), t + i * 0.07, 0.16, 0.1, S, { cut: 3800 })); break;

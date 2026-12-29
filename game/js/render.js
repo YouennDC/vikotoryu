@@ -1,4 +1,6 @@
 // render.js: draws a Sim with Phaser, in pixel art. It never changes the rules, it only reads them and reacts to events.
+import { SHIPS as FLEET } from './ships.js';
+const KINDOF = Object.fromEntries(Object.entries(FLEET).map(([k, v]) => [k, v.kind]));
 import { repaint, PAINT } from './atelier.js';
 import { W, KINDS, SCROLL, RAILS } from './sim.js';
 import { ALT } from './variants.js';
@@ -88,6 +90,8 @@ export function makeScene(P, host) {
         case 'ram': this.bump(0.7); this.ring(e.x, e.y, 10, 110, 0.35, 0xffd24a); this.boom('bm1', e.x, e.y, 0.45); this.sparks(e.x, e.y, 16, 0xffd24a, 260); break;
         case 'dash': this.sparks(e.x, e.y, 10, 0xffd24a, 190); this.bump(0.28); break;
         case 'hurt': this.boom('bm0', e.x, e.y, 0.45); this.sparks(e.x, e.y, 26, 0xffb233, 260); this.ring(e.x, e.y, 10, 110, 0.42, 0xff7a3c); this.flashOf(0.4, 0xff5a2c); this.bump(0.9); break;
+        case 'struck': this.boom('bm0', e.x, e.y, 0.4); this.sparks(e.x, e.y, 22, 0xffd24a, 240); this.ring(e.x, e.y, 8, 80, 0.35, 0xffd24a); this.bump(0.35); break;
+        case 'downed': case 'foeDown': this.chunks(e.t === 'downed' ? sim.ship : sim.rival.ship, e.x, e.y, 0, 200, 14); this.boom('bl0', e.x, e.y, 0.8); for (let i = 0; i < 4; i++) this.boom('bm' + i % 2, e.x + (Math.random() - 0.5) * 60, e.y + (Math.random() - 0.5) * 60, 0.45, 0.08 + i * 0.1); this.ring(e.x, e.y, 10, 240, 0.8, 0xffd24a); this.bump(1); break;
         case 'phaseHit': this.ring(this.ship.x, this.ship.y, 20, 100, 0.4, 0x8fe8ff); this.bump(0.4); break;
         case 'over': this.chunks(sim.ship, e.x, e.y, 0, 210, 16); this.boom('bl0', e.x, e.y, 0.95); for (let i = 0; i < 5; i++) this.boom('bm' + i % 2, e.x + (Math.random() - 0.5) * 60, e.y + (Math.random() - 0.5) * 60, 0.5, 0.1 + i * 0.1); this.ring(e.x, e.y, 10, 280, 0.9, 0xffd24a); this.flashOf(0.7); this.bump(1); break;
         case 'ulti': { const g = GLOW[sim.st.kind]; this.sparks(e.x, e.y, 40, g, 330); this.ring(e.x, e.y, 10, 160, 0.4, g); this.ring(e.x, e.y, 10, 330, 0.8, 0xffffff, 0.5); this.flashOf(0.5, g); this.bump(0.75); this.kick = 1; break; }
@@ -229,8 +233,9 @@ export function makeScene(P, host) {
       for (const d of sim.dragons) if (d.ray) { const c = Math.cos(d.a), q = Math.sin(d.a), x = d.x + c * 34, y = d.y + q * 34, w = 12 + sim.st.uR * 0.4; for (const [m, col, al] of [[2, 0xffb233, 0.25], [1.2, 0xffe794, 0.6], [0.5, 0xffffff, 1]]) { g.lineStyle(w * m * (1 + Math.sin(t * 60) * 0.12), col, al); g.lineBetween(x, y, x + c * 900, y + q * 900); } }
       if (sim.lure) { const q = sim.lure, al = Math.min(1, q.t * 3) * (Math.sin(t * 50) > -0.6 ? 0.75 : 0.3); L.lure.get(sim.ship, q.x + (Math.random() < 0.06 ? 4 : 0), q.y, 0, 1, al).setFlipX(false).setTint(0x6ef5dc); this.circle(q.x, q.y, 0, 30 + Math.sin(t * 6) * 3, 0.35).setTint(0x6ef5dc); }
       const S = sim.shots, F = sim.foe, sf = 'shot_' + sim.ship, sg = GLOW[sim.ship];
-      for (let i = 0; i < S.n; i++) { const x = X2(S, i, a), y = Y2(S, i, a); L.shot.get(sf, x, y); if (!this.lite && i % 2 === 0) L.shotG.get(undefined, x, y, 0, 13, 0.4).setTint(sg); }
-      for (let i = 0; i < F.n; i++) { const x = X2(F, i, a), y = Y2(F, i, a); if (this.lite < 2) L.blG.get(undefined, x, y, 0, 14, 0.62).setTint(INKS[this.mono ? 0 : F.c[i]]); const c = this.mono || !F.c[i] ? '' : '_i' + F.c[i]; F.k[i] === 5 && F.age[i] > 0.6 ? L.bl.get('foe' + c, x, y, 0, 1 + Math.sin(t * 30) * 0.18) : F.k[i] === 1 ? L.bl.get('spore' + c, x, y) : F.k[i] === 2 ? L.bl.get('sickle_' + Math.floor(t * 18 + i) % 8 + c, x, y) : L.bl.get('foe' + c, x, y); }
+      for (let i = 0; i < S.n; i++) { const x = X2(S, i, a), y = Y2(S, i, a); sim.face ? S.w[i] === 9 ? L.mis.get('missile_' + ((Math.round((Math.atan2(S.vy[i], S.vx[i]) * DEG + 90) / 22.5) % 16 + 16) % 16), x, y) : L.shot.get(sf, x, y, 0, S.r[i] / 4) : L.shot.get(sf, x, y); if (!this.lite && i % 2 === 0) L.shotG.get(undefined, x, y, 0, 13, 0.4).setTint(sg); }
+      for (let i = 0; i < F.n; i++) { const x = X2(F, i, a), y = Y2(F, i, a); if (this.lite < 2) L.blG.get(undefined, x, y, 0, 14, 0.62).setTint(INKS[this.mono ? 0 : F.c[i]]); const c = this.mono || !F.c[i] ? '' : '_i' + F.c[i]; F.k[i] === 5 && F.age[i] > 0.6 ? L.bl.get('foe' + c, x, y, 0, 1 + Math.sin(t * 30) * 0.18) : F.k[i] === 1 ? L.bl.get('spore' + c, x, y) : F.k[i] === 2 ? L.bl.get('sickle_' + Math.floor(t * 18 + i) % 8 + c, x, y) : sim.face && F.sd[i] === 9 ? L.mis.get('missile_' + ((Math.round((Math.atan2(F.vy[i], F.vx[i]) * DEG + 90) / 22.5) % 16 + 16) % 16), x, y).setTint(0xffb090) : L.bl.get('foe' + c, x, y, 0, sim.face ? F.r[i] / 4 : 1); }
+      if (sim.face) this.facing(sim, t, g);
       for (const c of sim.clouds) { const q = Math.min(1, c.t, (4 - c.t) * 4 + 0.2); L.cloud.get(undefined, c.x + Math.sin(t + c.x) * 4, c.y, 0, c.r * 1.25, 0.34 * q).setTint(0x7ad41a); L.cloud.get(undefined, c.x + Math.sin(t * 1.4 + c.y) * 10, c.y + Math.cos(t * 1.7 + c.x) * 9, 0, c.r * 0.55, 0.3 * q).setTint(0xd8ff6a); }
       if (sim.ship === 'kumo' && sim.state !== 'over') for (const q of sim.st.xBrood ? [-1, 1, -1.8, 1.8] : [-1, 1]) L.drone.get('drone', sim.p.x + q * 34, sim.p.y + 4 + Math.sin(t * 5 + q) * 3);
       const me = sim.dragons.some(d => d.me); if (sim.ship === 'hoshi' && !me && sim.state !== 'over') for (let i = sim.scales.length - 1; i >= 0; i--) { const c = sim.scales[i], n = Math.min(7, 3 + Math.floor(i * 5 / sim.scales.length)), live = c.cd <= 0; if (live) L.aura.get(undefined, c.x, c.y, 0, 15, 0.4).setTint(0x9cc4ff); this.pose('star', 's' + n, 'seg', c.x, c.y, c.a, 0.95, live ? 1 : 0.22); }
@@ -244,6 +249,18 @@ export function makeScene(P, host) {
       if (on) for (let o = 0; o < sim.st.orbs; o++) { const q = p.orbA + o * Math.PI; L.orb.get('orb', p.x + Math.cos(q) * 34, p.y + Math.sin(q) * 34, 0, 1, p.orbCd[o] > 0 ? 0.3 : 1); }
       for (const z of this.zaps) { z.t -= dt; for (const [w, c, al] of z.web ? [[1.5, 0xffffff, 0.9]] : [[5, 0x7660d6, 0.5], [2, 0xe8fbff, 1]]) { g.lineStyle(w, c, al * Math.max(0, z.t / 0.14)); g.beginPath(); z.pts.forEach(([x, y], i) => { if (!i) return g.moveTo(x, y); const [u, v] = z.pts[i - 1]; for (const f of [0.25, 0.5, 0.75]) g.lineTo(u + (x - u) * f + (Math.random() - 0.5) * 20, v + (y - v) * f + (Math.random() - 0.5) * 20); g.lineTo(x, y); }); g.strokePath(); } } this.zaps = this.zaps.filter(z => z.t > 0);
       this.effects(dt); this.end();
+    }
+    facing(sim, t, g) {                              // the other pilot, turned towards you, and what is about to come from the sides
+      const L = this.L, r = sim.rival, p = sim.p, H = this.H, mono = this.mono, up = sim.phase !== 'end' || sim.lastWin !== true;
+      for (let i = 0; i < 18; i++) { g.fillStyle(0xffffff, 0.1); g.fillRect(i * 20 + (t * 14) % 20 - 10, H / 2 - 0.75, 9, 1.5); }
+      for (const w of sim.warns) if (w.t < 0.75) for (const [s, y, al] of [[w.s, w.y, 1], [-w.s, H - w.y, 0.35]]) { const x = s > 0 ? 3 : W - 3, q = (Math.sin(t * 34) > 0 ? 1 : 0.45) * al; g.fillStyle(INKS[mono ? 0 : 3], q); for (let i = 0; i < 4; i++) g.fillRect(x + s * i * 2 - 1, y - 6 + i * 1.5, 2, 12 - i * 3); }
+      const pip = (x, y, hp, mx, c) => { const n = Math.min(12, mx), w = 6, X = x - (n * w - 1.5) / 2; for (let i = 0; i < n; i++) { g.fillStyle(0x0a0610, 0.8); g.fillRect(X + i * w - 1, y - 1, 6.5, 5); g.fillStyle(i < hp ? c : 0x4b2a3a, 1); g.fillRect(X + i * w, y, 4.5, 3); } };
+      if (r.hp > 0) {
+        L.shotG.get(undefined, r.x, r.y - 26, 0, 16, 0.5 + Math.sin(t * 60) * 0.1).setTint(GLOW[r.ship]); L.lure.get(r.ship, r.x, r.y, Math.PI, 1, r.hit > 0 && Math.sin(t * 60) > 0 ? 0.35 : 1).setFlipX(false).setTint(0xffffff); if (r.ship === 'kage') L.lure.get(r.ship, W - r.x, r.y, Math.PI, 1, 0.35).setFlipX(false).setTint(0xffffff);
+        for (let o = 0; o < (r.up.orbs || 0); o++) { const q = -t * 3 + o * Math.PI; L.orb.get('orb', r.x + Math.cos(q) * 34, r.y + Math.sin(q) * 34); } pip(r.x, r.y - 40, r.hp, r.mx, 0xff6a4a);
+      }
+      if (sim.hp > 0) pip(p.x, p.y + 36, sim.hp, sim.maxHp, sim.hp <= 1 && Math.sin(t * 14) > 0 ? 0xffffff : 0xffc83d);
+      for (const d of sim.wyrms) if (d.t < 0) { const q = Math.sin(t * 36) > 0 ? 0.85 : 0.35; g.fillStyle(0xff4a3a, q); for (let i = 0; i < 6; i++) g.fillRect(d.x - 12 + i * 2, 64 + i * 2, 24 - i * 4, 2); L.fxG.get(undefined, d.x, 40, 0, 40, 0.5 * q).setTint(0xff4a3a); } else this.body(d.kind || KINDOF[r.ship], d.trail, 16, d.gap || 1, 0.95);
     }
     cradle(sim, t, g) {                              // the line to hold, and what sleeps behind it
       const f = sim.wall / sim.wallMax, y = sim.line, c = f > 0.6 ? 0x6ef5dc : f > 0.3 ? 0xffb233 : 0xff4a3a, hit = this.wallHit = Math.max(0, (this.wallHit || 0) - 0.03), n = 24;
