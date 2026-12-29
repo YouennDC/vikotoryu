@@ -10,7 +10,7 @@ const GEAR = ['canon', 'cadence', 'uBody', 'power', 'magnet', 'hull', 'missiles'
 export const MODES = {
   sauver: {
     id: 'sauver', name: 'Sauvetage', goal: 'sauver', lim: 15, picks: 2, gear: 0,
-    rules: ['Passe sur les innocents : ils s’accrochent et te suivent jusqu’à la fin de la salle.', 'Si tu es touché, les deux derniers lâchent prise.', 'Abats les ravisseurs avant qu’ils n’emportent leur proie.', 'Neuf salles à traverser. Quinze disparus, et la mission est perdue.'],
+    rules: ['Passe sur les innocents : ils s’accrochent et te suivent jusqu’à la fin de la salle.', 'Si tu es touché, les deux derniers lâchent prise.', 'Une bulle turquoise les protège à leur arrivée. Quand elle éclate, les ravisseurs approchent : abats-les.', 'Neuf salles à traverser. Quinze disparus, et la mission est perdue.'],
     course: at => at < 9 ? { r: [1, 2, 4, 8, 9, 11, 15, 16, 18][at], goal: 'sauver' } : null,
     grow: at => 1 + at * 0.27, floor: at => at * 0.04, souls: at => 8 + Math.floor(at / 2),
   },

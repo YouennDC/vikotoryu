@@ -223,7 +223,8 @@ export function makeScene(P, host) {
       for (const s of sim.inn) {                               // everyone to save wears the same white halo: nothing else in the game does
         const x = X(s), y = Y(s), w = sim.world, up = s.st === 'home' || s.st === 'held' || (s.st === 'free' && Math.sin(t * 9 + s.ph) > 0);
         if (s.st === 'home') L.halo.get(undefined, x, y + 14, 0, 18, 0.7).setTint(0xffffff); else L.halo.get(undefined, x, y, 0, s.st === 'tail' ? 17 : 26, s.st === 'tail' ? 0.4 : 0.55 + Math.sin(t * 6 + s.ph) * 0.15).setTint(s.st === 'held' ? 0xff5a4a : 0xffffff);
-        if (s.st === 'free') this.circle(x, y, 0, 18 + Math.sin(t * 5 + s.ph) * 2, 0.75).setTint(0xffffff); L.inn.get(`inno${w}_${up ? 1 : 0}`, x, y, s.st === 'tail' ? Math.sin(t * 5 + s.ph) * 0.2 : s.st === 'free' ? Math.sin(t * 1.6 + s.ph) * 0.3 : 0);
+        // turquoise bubble: out of reach. red ring: a claw is coming for him
+        if (s.st === 'free') { const hunted = s.claim && !s.claim.dead && s.claim.prey === s, B = s.safe > 0 && (s.safe > 1.5 || Math.sin(t * 22) > 0); if (B) { g.fillStyle(0x19e0bd, 0.28); g.fillCircle(x, y, 23); for (const r of [23, 21.8]) this.circle(x, y, 0, r, 1).setTint(0x19e0bd); } else if (!(s.safe > 0)) this.circle(x, y, 0, 18 + Math.sin(t * (hunted ? 14 : 5) + s.ph) * 2, hunted ? 1 : 0.75).setTint(hunted ? 0xff5a4a : 0xffffff); } L.inn.get(`inno${w}_${up ? 1 : 0}`, x, y, s.st === 'tail' ? Math.sin(t * 5 + s.ph) * 0.2 : s.st === 'free' ? Math.sin(t * 1.6 + s.ph) * 0.3 : 0);
         if (s.st === 'held' && Math.sin(t * 20) > 0) { g.lineStyle(PX, 0xff5a4a, 0.9); g.strokeRect(x - 15, y - 15, 30, 30); }
         if (s.st === 'free' && s.y > this.H - 150 && Math.sin(t * 16) > 0) { g.fillStyle(0xffffff, 0.9); for (let i = 0; i < 3; i++) g.fillRect(x - 4.5 + i * 1.5, y + 22 + i * 3, 9 - i * 3, 3); }
       }

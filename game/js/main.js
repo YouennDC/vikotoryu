@@ -491,7 +491,7 @@ function back() {                                    // the Android back button;
 }
 if (app) $('full').hidden = true;
 // ---------- updates: the Android side does the work, this only tells the player ----------
-export const VERSION = 22;
+export const VERSION = 23;
 let fresh = null, looked = performance.now();
 // Android keeps the app alive in the background, so looking only at start-up is not enough: look again on every return
 function seek() { if (!app?.check || fresh || performance.now() - looked < 45000) return; looked = performance.now(); app.check(); }

@@ -310,19 +310,20 @@ export class Sim {
   fail(why) { if (this.state !== 'room') return; this.why = why; this.state = 'over'; if (this.adaptive) this.rank.death(); this.emit('fall', { x: W / 2, y: this.H - 50, why }); }
   win() { this.state = 'dying'; this.emit('won'); }
   // ---------- the innocents: free, held by a claw, hanging on behind the ship, or on their way home ----------
-  soul(x, y, o) { const s = { x, y, px: x, py: y, vx: 0, vy: 40, t: 0, ph: this.rng() * TAU, st: 'free', ...o }; this.inn.push(s); return s; }
+  get safe0() { return Math.max(4, 5.5 - (this.at || 0) * 0.19); }      // how long a claw must leave a newcomer alone
+  soul(x, y, o) { const s = { x, y, px: x, py: y, vx: 0, vy: 40, t: 0, ph: this.rng() * TAU, st: 'free', safe: this.safe0, ...o }; this.inn.push(s); return s; }
   souls(dt) {
     const p = this.p, clear = this.clearT > 0, reach = 30 + (this.up.magnet ? 26 : 0);
     if (this.due > 0 && !clear && (this.soulT -= dt) <= 0) { this.due--; this.soulT = 1.5 + this.rng(); this.soul(40 + this.rng() * (W - 80), -16); }
     let lead = p, n = 0;
     for (const s of this.inn) {
       s.px = s.x; s.py = s.y; s.t += dt;
-      if (s.st === 'free') {
+      if (s.st === 'free') { if (s.y > 0 && s.safe > 0) s.safe -= dt;      // his bubble: no claw may even look at him while it lasts
         const dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1;
         if (clear) { s.x += dx / d * 420 * dt; s.y += dy / d * 420 * dt; } else { s.vx *= 1 - 1.4 * dt; s.vy += (31 - s.vy) * dt * 1.5; s.x = clamp(s.x + (s.vx + Math.sin(s.t * 1.3 + s.ph) * 15) * dt, 16, W - 16); s.y += s.vy * dt; }
         if (d < reach && s.t > 0.5 && this.state === 'room') { s.st = 'tail'; s.no = this.catchN = (this.catchN || 0) + 1; this.score += 100 * this.mult; this.emit('catch', { x: s.x, y: s.y, n: this.inn.filter(o => o.st === 'tail').length }); }
         else if (s.y > this.H + 14) this.gone(s);
-      } else if (s.st === 'held') { const e = s.by; if (e.dead) { s.st = 'free'; s.t = 0; s.vy = -30; s.vx = 0; this.emit('drop', { x: s.x, y: s.y }); } else { s.x = e.x; s.y = e.y + 24; if (s.y < -14) { e.gone = true; this.gone(s); } } }
+      } else if (s.st === 'held') { const e = s.by; if (e.dead) { s.st = 'free'; s.t = 0; s.safe = this.safe0 * 0.7; s.vy = -30; s.vx = 0; this.emit('drop', { x: s.x, y: s.y }); } else { s.x = e.x; s.y = e.y + 24; if (s.y < -14) { e.gone = true; this.gone(s); } } }
       else if (s.st === 'home') { if ((s.wait -= dt) <= 0) { if (!s.up) { s.up = 60; this.saved++; this.gems += 2; this.score += 500 * this.mult; this.emit('home', { x: s.x, y: s.y, n: this.saved }); } s.up += 1300 * dt; s.y -= s.up * dt; if (s.y < -30) s.out = true; } }
     }
     for (const s of this.inn.filter(o => o.st === 'tail').sort((a, b) => a.no - b.no)) {      // a chain hanging from the ship
@@ -334,7 +335,7 @@ export class Sim {
     this.inn = this.inn.filter(s => !s.out);
   }
   gone(s) { s.out = true; this.lost++; this.emit('lost', { x: clamp(s.x, 20, W - 20), y: clamp(s.y, 20, this.H - 20), n: this.lost }); if (this.lost >= this.q.lim) this.fail('sauver'); }
-  scatter() { const t = this.inn.filter(o => o.st === 'tail').sort((a, b) => b.no - a.no).slice(0, 2); t.forEach((s, i) => { s.st = 'free'; s.t = 0; s.vx = (i ? 1 : -1) * 190; s.vy = -230; }); if (t.length) this.emit('drop', { x: t[0].x, y: t[0].y }); }
+  scatter() { const t = this.inn.filter(o => o.st === 'tail').sort((a, b) => b.no - a.no).slice(0, 2); t.forEach((s, i) => { s.st = 'free'; s.t = 0; s.safe = this.safe0 * 0.7; s.vx = (i ? 1 : -1) * 190; s.vy = -230; }); if (t.length) this.emit('drop', { x: t[0].x, y: t[0].y }); }
   steer(dt) {                                                   // spores sway, sickles come back
     const b = this.foe;
     for (let i = 0; i < b.n; i++) {
@@ -439,7 +440,7 @@ export class Sim {
         if (e.hold) { e.grip = (e.grip || 0) + dt; e.y -= (e.grip < 0.9 ? 0 : 36 + this.rank.value * 20) * dt; e.x = clamp(e.x + Math.sin(e.t * 2.4 + e.ph) * 26 * dt, 24, W - 24); }
         else {
           if (e.prey && (e.prey.st !== 'free' || e.prey.out)) { e.prey.claim = null; e.prey = null; }
-          if (!e.prey) { let bd = 1e9; for (const s of this.inn) if (s.st === 'free' && s.y > 30 && s.y < this.H - 90 && (!s.claim || s.claim.dead)) { const d = Math.hypot(s.x - e.x, s.y - e.y); if (d < bd) { bd = d; e.prey = s; } } if (e.prey) { e.prey.claim = e; e.idle = 0; } }
+          if (!e.prey) { let bd = 1e9; for (const s of this.inn) if (s.st === 'free' && !(s.safe > 0) && s.y > 30 && s.y < this.H - 90 && (!s.claim || s.claim.dead)) { const d = Math.hypot(s.x - e.x, s.y - e.y); if (d < bd) { bd = d; e.prey = s; } } if (e.prey) { e.prey.claim = e; e.idle = 0; } }
           const tx = e.prey ? e.prey.x : W / 2 + Math.sin(e.t * 0.7 + e.ph) * 120, ty = e.prey ? e.prey.y - 24 : (e.idle = (e.idle || 0) + dt) > 9 && !this.due ? -80 : 120 + Math.sin(e.t * 1.4 + e.ph) * 24, dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, v = Math.min(d * 4, 82 + this.rank.value * 55);
           e.x += dx / d * v * dt; e.y += dy / d * v * dt; if (e.prey && d < 9) { e.hold = e.prey; e.prey.st = 'held'; e.prey.by = e; this.emit('grab', { x: e.x, y: e.y }); } if (e.y < -60 && e.idle > 9) e.gone = true;
         } e.rot = 0;
