@@ -69,7 +69,13 @@ export const ONLY = [
   { ship: 'hoshi', id: 'xTail', name: 'Longue traîne', text: 'Quatre écailles de plus, et elles repoussent presque deux fois plus vite.' },
   { ship: 'hoshi', id: 'xStars', name: 'Pluie d’étoiles', text: 'Chaque écaille touchée riposte avec deux étoiles filantes.' },
 ].map(u => ({ ...u, max: 1, only: true }));
-export const CARD = Object.fromEntries([...UPGRADES, ...ULTI, ...FUSIONS, ...RARES, ...ONLY].map(u => [u.id, u]));
+// when a pilot owns everything, these fill the empty places: they can be taken again and again
+export const BONUS = [
+  { id: 'bGems', name: 'Butin', icon: 'shell', bonus: 1, text: '80 éclats de plus, tout de suite.' },
+  { id: 'bDragon', name: 'Appel du dragon', icon: 'haste', bonus: 1, text: 'Ton dragon est chargé à fond.' },
+  { id: 'bScore', name: 'Prime', icon: 'power', bonus: 1, text: '10 000 points de plus.' },
+];
+export const CARD = Object.fromEntries([...UPGRADES, ...ULTI, ...FUSIONS, ...RARES, ...ONLY, ...BONUS].map(u => [u.id, u]));
 
 // what a card adds up to at level l, for the summary screen
 const s2 = n => n > 1 ? 's' : '';
@@ -104,7 +110,7 @@ export function drawCards(up, rng, less = 0, name = '', luck = 0.4) {           
     return out;
   };
   const ship = pick(UPGRADES, 2), ulti = pick(ULTI, 1), melt = FUSIONS.filter(f => !up[f.id] && f.need.every(n => up[n]));
-  if (melt.length && ship.length) ship[0] = melt[Math.floor(rng() * melt.length)].id;
+  if (melt.length) ship[0] = melt[Math.floor(rng() * melt.length)].id;
   const out = ulti.length ? [...ship, ...ulti] : pick(UPGRADES, 3);
   if (up.rLuck) { const more = pick(UPGRADES.filter(u => !out.includes(u.id)), 1); out.splice(1, 0, ...more); }
   if (less) out.splice(1, 1);

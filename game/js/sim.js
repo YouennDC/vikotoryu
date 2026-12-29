@@ -3,7 +3,7 @@ import { Bullets } from './bullets.js';
 import { patterns, Emitter, layersFor, EVO } from './patterns.js';
 import { heatOf } from './pact.js';
 import { Rank } from './rank.js';
-import { stats, drawCards, drawRares } from './upgrades.js';
+import { stats, drawCards, drawRares, BONUS } from './upgrades.js';
 import { lessonOf, open as openStep, train } from './drill.js';
 import { SHIPS } from './ships.js';
 import { ALT } from './variants.js';
@@ -163,7 +163,7 @@ export class Sim {
   get alt() { return this.q ? this.q.id === 'histoire' || (this.q.endless && this.at > 8) || (this.q.forever && this.at > 5) : !!this.remix && rngOf(this.seed * 3 + this.world * 71)() < 0.5; }      // the repainted machines
   get bossName() { return this.alt ? ALT[this.W.boss].name : this.W.bossName; }
   get miniName() { return this.alt ? ALT[this.W.mini[0]].name : this.W.miniName; }
-  get fury() { return this.q?.forever ? Math.floor(this.at / 6) : 0; }      // laps of the arena: worse attacks, never more hull
+  get fury() { return !this.q?.forever || this.at < 6 ? 0 : this.at < 12 ? 1 : 2 + Math.floor((this.at - 12) / 4); }      // laps of the arena: worse attacks, never more hull
   law(id) { const f = this.fury; return Math.max(this.pact[id] || 0, f ? { boss: 3, speed: Math.min(9, f * 3), arms: Math.min(2, f), revenge: f > 1 ? 1 : 0, heal: 2 }[id] || 0 : 0); }
   // in later laps a hull is worth a fixed time, whatever the pilot has collected: measured on the fights just won
   pace() { const L = this.lap ??= { t: 0, hp: 0, rate: [0, 0] }, i = this.at % 2; if (L.t > 1 && L.hp) { const r = L.hp / L.t, j = 1 - i; L.rate[j] = L.rate[j] ? L.rate[j] * 0.4 + r * 0.6 : r; } L.t = L.hp = 0; const n = i ? 1 : this.W.mini.length, base = KINDS[i ? this.W.boss : this.W.mini[0]].hp * n * this.q.grow(this.at); this.thick = this.fury && L.rate[i] ? clamp(L.rate[i] * (i ? 55 : 28) / base, 0.7, 60) : 1; }
@@ -179,7 +179,7 @@ export class Sim {
   get aim() { return this.lure || this.p; }                     // enemies shoot at the fox's decoy while it stands
   get luck() { return 0.4 + (this.kit.esprit ? 0.1 * this.kit.esprit : 0); }
   reroll() { if (this.state !== 'choice' || !(this.rolls > 0)) return false; this.rolls--; this.deal(); return true; }
-  deal() { const g = rngOf(this.seed * 13 + this.room * 977 + this.dealt++ * 31); this.cards = this.rare ? drawRares(this.up, g, this.ship, this.luck) : drawCards(this.up, g, this.law('cards'), this.ship, this.luck); this.state = 'choice'; this.emit('choice'); }      // same seed, same cards: a daily run is the same for everyone
+  deal() { const g = rngOf(this.seed * 13 + this.room * 977 + this.dealt++ * 31); this.cards = this.rare ? drawRares(this.up, g, this.ship, this.luck) : drawCards(this.up, g, this.law('cards'), this.ship, this.luck); this.cards = this.cards.filter((id, i, l) => id && l.indexOf(id) === i); for (const b of BONUS) if (this.cards.length < 3 - (this.law('cards') ? 1 : 0)) this.cards.push(b.id); this.state = 'choice'; this.emit('choice'); }      // same seed, same cards: a daily run is the same for everyone
   advance() {                                                   // three times per universe, two ways lead on
     if (this.q) { this.at++; this.mod = 'libre'; this.room = this.q.course(this.at).r; this.restat(); return this.startRoom(); }
     this.room++; this.mod = 'libre'; const n = this.step7; this.restat(); if (n !== 1 && n !== 3 && n !== 5) return this.startRoom();
@@ -268,14 +268,16 @@ export class Sim {
     for (let i = 0; i < 4; i++) this.add(w.pods, W / 2, -90, { alt: this.alt, boss: b, slot: i, ext: 0, lunge: 0 });
   }
   nextWorld() { this.boss = null; this.beams = []; this.enemies = []; this.dragons = []; this.missiles = []; this.shots.n = 0; this.foe.n = 0; this.shards = []; this.hp = this.law('heal') > 2 ? Math.min(this.maxHp, this.hp + 2) : this.maxHp; this.restat(); this.charge = Math.max(this.charge, this.ember); this.rare = true; this.mini = null; this.deal(); }
-  nextFight() { this.worn = this.at > 5 && (this.at + 1) % 6 === 0; if (this.worn) { this.maxHp = Math.max(1, this.maxHp - 1); this.hp = Math.min(this.hp, this.maxHp); } this.boss = null; this.beams = []; this.enemies = []; this.dragons = []; this.missiles = []; this.shots.n = 0; this.foe.n = 0; this.shards = []; this.mini = null; this.rare = true; this.extra = 1; this.restat(); this.deal(); }      // the arena
+  nextFight() { this.worn = this.at > 10 && (this.at + 1) % 4 === 0; if (this.worn) { this.maxHp = Math.max(1, this.maxHp - 1); this.hp = Math.min(this.hp, this.maxHp); } this.boss = null; this.beams = []; this.enemies = []; this.dragons = []; this.missiles = []; this.shots.n = 0; this.foe.n = 0; this.shards = []; this.mini = null; this.rare = true; this.extra = 1; this.restat(); this.deal(); }      // the arena
   strike(k) {                                                   // in 1 vs 1, the other pilot's dragon sends something over
     if (this.state !== 'room' || this.clearT || this.sup?.ask && this.sup.st === 'on') return false;
     if (k === 0) for (let i = 0; i < 3; i++) this.add('comet', 70 + i * 110, -40 - i * 36); else if (k === 1) { this.group(this.W.swarm); this.group(this.W.swarm); } else for (const x of [100, 260]) this.add('spectre', x, 150);
     return true;
   }
   choose(id) {                                                  // a card, or 'repair' in place of a card
-    if (id === 'repair') { this.hp = Math.min(this.maxHp, this.hp + this.mend); if (this.q) this.wall = Math.min(this.wallMax, this.wall + Math.round(this.wallMax * 0.3)); }
+    if (id !== 'repair' && !this.cards?.includes(id)) return;
+    if (id === 'bGems') this.gems += 80; else if (id === 'bDragon') this.charge = Math.max(this.charge, this.st.uStock); else if (id === 'bScore') this.score += 10000;
+    else if (id === 'repair') { this.hp = Math.min(this.maxHp, this.hp + this.mend); if (this.q) this.wall = Math.min(this.wallMax, this.wall + Math.round(this.wallMax * 0.3)); }
     else { this.up[id] = (this.up[id] || 0) + 1; if (id === 'hull') { this.maxHp++; this.hp++; } if (id === 'rGlass') { this.maxHp = Math.max(1, this.maxHp - 1); this.hp = Math.min(this.hp, this.maxHp); } }
     this.rare = false;
     this.cards = null; this.restat();
