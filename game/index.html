@@ -85,8 +85,12 @@ button:focus-visible,input:focus-visible{outline:3px solid #6ef5dc;outline-offse
   </section>
 
   <style>
-  #hud{position:absolute;inset:0;z-index:4;pointer-events:none}#hud::before{content:"";position:absolute;inset:0 0 auto;height:calc(120px + var(--sat));background:linear-gradient(#0a0610e0,#0a061000)}
+  #hud{--sat:calc(env(safe-area-inset-top,0px) + 26px);position:absolute;inset:0;z-index:4;pointer-events:none}#hud::before{content:"";position:absolute;inset:0 0 auto;height:calc(120px + var(--sat));background:linear-gradient(#0a0610e0,#0a061000)}
   .top{position:absolute;top:calc(8px + var(--sat));left:12px;right:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;text-shadow:0 2px 0 #0a0610}.top b{color:#ff5a4a;font-weight:400;display:block}.top .c{text-align:center}
+  #dbar{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:12px;right:12px;display:grid;grid-template-columns:auto minmax(0,1fr) 46px;gap:9px;align-items:center;font-size:11px;line-height:1;color:#ff8145;text-shadow:0 2px 0 #0a0610}#dbar div{position:relative;height:16px;padding:2px;background:var(--night);box-shadow:0 0 0 2px #6b3a4a}
+  #dbar b{display:block;height:100%;background:linear-gradient(#ffb35c,var(--orange));transform-origin:0 50%;transform:scaleX(0)}#dbar i{position:absolute;inset:2px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),var(--night) calc(10% - 2px) 10%)}#dbV{text-align:right;white-space:nowrap;color:var(--ink)}
+  #dbar.ready{color:var(--gold)}#dbar.ready div{box-shadow:0 0 0 2px var(--gold)}#dbar.ready b{background:linear-gradient(#fff3d6,var(--gold));animation:dbr .42s steps(2) infinite alternate}#dbar.ready #dbV{color:var(--gold)}@keyframes dbr{to{filter:brightness(.72)}}
+  #dbar.fly{color:#6ef5dc}#dbar.fly div{box-shadow:0 0 0 2px #6ef5dc}#dbar.fly b{background:linear-gradient(#d9fff6,#2fc7b0)}#dbar.fly #dbV{color:#6ef5dc}#dbar.last div{animation:dbl .24s steps(2,jump-none) infinite}@keyframes dbl{to{box-shadow:0 0 0 2px var(--red)}}
   #mult{color:var(--gold);font-size:15px;position:absolute;top:calc(68px + var(--sat));left:12px;text-shadow:0 2px 0 #0a0610}
   #hull{position:absolute;top:calc(47px + var(--sat));left:12px;display:flex;gap:3px;padding:3px;background:var(--night);box-shadow:0 0 0 2px var(--orange)}#hull i{width:17px;height:9px;background:linear-gradient(#ffe794,var(--orange))}#hull i.off{background:#43202c}#hull.low i:not(.off){background:linear-gradient(#ff8145,var(--red))}
   #pause{pointer-events:auto;width:44px;height:44px;margin-top:-5px;display:grid;place-items:center}#pause::before{content:"";width:17px;height:19px;border:solid var(--ink);border-width:0 6px}
@@ -103,6 +107,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #6ef5dc;outline-offse
   #demo{position:absolute;inset:0;z-index:6;display:grid;align-content:space-between;justify-items:center;padding:24cqh 0 14cqh;font-size:20px;text-shadow:0 3px 0 #0a0610;width:100%}
   </style>
   <div id="hud" hidden>
+    <div id="dbar" class="ar" aria-hidden="true"><span id="dbL">DRAGON</span><div><b></b><i></i></div><span id="dbV"></span></div>
     <div class="top ar"><span><b id="upT">1UP</b><span id="score">0</span></span><span class="c"><b id="hiT">RECORD</b><span id="hiS">0</span></span><button id="pause" aria-label="Pause"></button></div>
     <div id="hull" role="img"></div><div id="mult" class="ar"></div><div id="goal" class="ar" hidden></div>
     <div id="bossbar" class="ar" hidden><span id="bossName">STATION KUROBOSHI</span><div><b></b></div></div>

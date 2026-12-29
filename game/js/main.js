@@ -491,7 +491,7 @@ function back() {                                    // the Android back button;
 }
 if (app) $('full').hidden = true;
 // ---------- updates: the Android side does the work, this only tells the player ----------
-export const VERSION = 21;
+export const VERSION = 22;
 let fresh = null, looked = performance.now();
 // Android keeps the app alive in the background, so looking only at start-up is not enough: look again on every return
 function seek() { if (!app?.check || fresh || performance.now() - looked < 45000) return; looked = performance.now(); app.check(); }
@@ -514,7 +514,7 @@ $('level').onclick = e => { if (e.target.dataset.v) { opt.level = e.target.datas
 
 // ---------- HUD: the page is touched only when a value changes ----------
 const seen = {}; const set = (k, v, f) => { if (seen[k] !== v) { seen[k] = v; f(v); } };
-const arc = document.querySelector('#ult .arc'), bossB = document.querySelector('#bossbar b');
+const arc = document.querySelector('#ult .arc'), bossB = document.querySelector('#bossbar b'), dbB = document.querySelector('#dbar b');
 function hud(force) {
   if (force) { const F = !!sim.face; $('hud').classList.toggle('face', F); $('upT').textContent = F ? caps(myself()) : '1UP'; $('hiT').textContent = F ? caps(them()) : 'RECORD'; }
   if (force) for (const k in seen) delete seen[k]; const s = sim;
@@ -524,6 +524,8 @@ function hud(force) {
   const fly = s.dragons.length ? Math.max(0, 1 - s.dragons[0].t / s.st.uTime) : 0, full = s.charge >= 1, part = full ? (s.st.uStock > 1 ? s.charge - 1 : 1) : s.charge, state = fly ? 'fly' : full ? 'ready' : 'load';
   set('arc', Math.floor((fly || part) * 12 + 1e-6), v => arc.style.strokeDasharray = v ? Array(v).fill('15.85 3').join(' ') + ' 0 999' : '0 999'); set('fill', full ? 100 : Math.floor(s.charge * 100), v => { $('ultF').style.clipPath = `inset(${100 - v}% 0 0 0)`; });
   set('ustate', state, v => { $('ult').classList.toggle('ready', v === 'ready'); $('ult').classList.toggle('fly', v === 'fly'); }); set('ulv', state === 'fly' ? '' : full ? 'PRET' : Math.floor(s.charge * 100) + '%', v => { $('ulv').textContent = v; }); set('ustock', full && s.st.uStock > 1 ? 'x' + Math.floor(s.charge) : '', v => { $('uls').textContent = v; $('uls').hidden = !v; });
+  const left = fly * s.st.uTime; set('dbs', state + (fly && left < 1 ? '1' : ''), () => { $('dbar').className = 'ar' + (state === 'load' ? '' : ' ' + state) + (fly && left < 1 ? ' last' : ''); });      // the same gauge at the top, where the eyes are; while the dragon flies it says how long he stays
+  set('dbw', Math.round((fly || part) * 100), v => { dbB.style.transform = `scaleX(${v / 100})`; }); set('dbv', fly ? left.toFixed(1).replace('.', ',') + ' S' : full ? (s.st.uStock > 1 ? 'x' + Math.floor(s.charge) : 'PRET') : Math.floor(s.charge * 100) + '%', v => { $('dbV').textContent = v; });
   if (s.face) faceBar(s); else if (s.vs?.live) foeBar(s); else if (s.vs?.a) { const o = s.vs.a, L = rival(s), over = s.score > o.score; set('goal', 'vs' + s.step7 + over + (s.score > L), () => { const G = $('goal'); G.hidden = false; G.innerHTML = over ? `<b>DEVANT ${caps(o.n)}</b><br>${fmt(o.score)}` : `${caps(o.n)} <b class="${s.score > L ? '' : 'bad'}">${fmt(L)}</b><br>${s.step7 < o.split.length ? 'FIN DE SALLE ' + (s.step7 + 1) : 'SCORE FINAL'}`; }); if (over && !s.vs.passed && s.state === 'room') { s.vs.passed = 1; snd.play('ready'); buzz([30, 30, 90]); big('Devant !', 'Tu dépasses ' + o.n); } } else set('goal', s.goal ? s.goal + [s.inn.reduce((a, o) => a + (o.st === 'tail'), 0), s.saved, s.lost, s.wall, s.at] : '', v => { const G = $('goal'); G.hidden = !v; if (v) G.innerHTML = s.goal === 'sauver' ? `A BORD <b>${s.inn.reduce((a, o) => a + (o.st === 'tail'), 0)}</b> SAUVES <b>${s.saved}</b><br>DISPARUS <b class="${s.lost > s.q.lim * 0.6 ? 'bad' : ''}">${s.lost}/${s.q.lim}</b>` : `BARRIERE <b class="${s.wall < s.wallMax * 0.35 ? 'bad' : ''}">${s.wall}/${s.wallMax}</b>${s.q.endless ? `<br>ASSAUT <b>${s.at + 1}</b>` : ''}`; });
   const duel = !s.boss && s.mini && s.miniHp > 0; set('boss', (!!s.boss || !!duel) && s.state === 'room', v => { $('bossbar').hidden = !v; }); if (duel) set('bhp', Math.round(s.miniHp * 200), v => { bossB.style.transform = `scaleX(${v / 200})`; }); if (s.boss) set('bhp', Math.max(0, Math.round(s.boss.hp / s.boss.max * 200)), v => { bossB.style.transform = `scaleX(${v / 200})`; });
 }

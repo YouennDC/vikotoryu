@@ -107,7 +107,7 @@ export class Face extends Sim {
   say1() { return { a: Math.round(this.p.x), b: Math.round(this.p.y / this.H * 1000), hp: this.hp, mx: this.maxHp, l: this.lost, rd: this.rd, x: this.ultis, pk: this.picked, up: pack(this.up) }; }
   step(dt) {
     if (this.over || this.frozen) return; this.t += dt; this.phT += dt; const p = this.p, r = this.rival, f = this.phase === 'fight';
-    r.px = r.x; r.py = r.y; r.x += (r.tx - r.x) * Math.min(1, dt * 11); r.y += (r.ty - r.y) * Math.min(1, dt * 11); r.hit -= dt; p.ty = clamp(p.ty, this.top, this.H - 22); this.player(dt);
+    r.px = r.x; r.py = r.y; r.x += (r.tx - r.x) * Math.min(1, dt * 11); r.y += (r.ty - r.y) * Math.min(1, dt * 11); r.hit -= dt; p.ty = clamp(p.ty, this.top, this.H - 46); this.player(dt);
     if (this.phase === 'ready' && this.phT > 1.8) { this.phase = 'fight'; this.emit('go'); }
     if (this.phase === 'end' && this.phT > 2.4) { if (this.won >= this.need || this.lost >= this.need) { this.over = true; return this.emit('faceEnd'); } if (this.perks && this.picked < this.lost) this.offer(); else { this.phase = 'wait'; this.phT = 0; } }
     if (this.phase === 'pick' && this.phT > 20) { this.take(this.cards[0]); this.emit('picked'); }
@@ -137,8 +137,8 @@ export class FaceBot {
     if (K.near && see.length > K.near) { const d = i => (s.foe.x[i] - p.x) ** 2 + (s.foe.y[i] - p.y) ** 2; see.sort((a, b) => d(a) - d(b)); see.length = K.near; }
     if (g() < 0.06) this.off = (g() - 0.5) * 90; let best = -1e9, bx = p.x, by = p.y; const sp = s.st.speed * 0.6, b = s.foe, wv = s.rival.gun.wave, dx = (i, t) => wv && b.c[i] === 2 && b.sd[i] !== 9 ? (b.vx[i] - WAVE * b.sd[i] * Math.cos(b.age[i] * BEAT)) * t + WAVE * b.sd[i] / BEAT * (Math.sin((b.age[i] + t) * BEAT) - Math.sin(b.age[i] * BEAT)) : b.vx[i] * t;
     for (let k = 0; k < 17; k++) { const a = k * PI / 8, m = k === 16 ? 0 : 1, vx = Math.cos(a) * sp * m, vy = Math.sin(a) * sp * m; let bad = 0;
-      for (let t = 0.1; t <= K.far; t += 0.12) { const d = Math.min(t, 0.4), X = clamp(p.x + vx * d, 14, W - 14), Y = clamp(p.y + vy * d, s.top, s.H - 24); for (const i of see) { const q = (b.x[i] + dx(i, t) - X) ** 2 + (b.y[i] + b.vy[i] * t - Y) ** 2; if (q < 340) bad += (q < 130 ? 9 : 2) * (1.2 - t); } for (const w of s.wyrms) if (!w.mine && w.t > 0 && Math.hypot(w.x + Math.cos(w.a) * 330 * t - X, w.y + Math.sin(w.a) * 330 * t - Y) < 44) bad += 8; }
-      const X = clamp(p.x + vx * 0.4, 14, W - 14), Y = clamp(p.y + vy * 0.4, s.top, s.H - 24), v = -bad * 3 - Math.max(0, Math.abs(X - clamp(s.rival.x + this.off, 30, W - 30)) - 60) * 0.02 - Math.abs(Y - s.H * 0.8) * 0.012 + g() * 0.05; if (v > best) { best = v; bx = p.x + vx * 0.4; by = p.y + vy * 0.4; } }
+      for (let t = 0.1; t <= K.far; t += 0.12) { const d = Math.min(t, 0.4), X = clamp(p.x + vx * d, 14, W - 14), Y = clamp(p.y + vy * d, s.top, s.H - 48); for (const i of see) { const q = (b.x[i] + dx(i, t) - X) ** 2 + (b.y[i] + b.vy[i] * t - Y) ** 2; if (q < 340) bad += (q < 130 ? 9 : 2) * (1.2 - t); } for (const w of s.wyrms) if (!w.mine && w.t > 0 && Math.hypot(w.x + Math.cos(w.a) * 330 * t - X, w.y + Math.sin(w.a) * 330 * t - Y) < 44) bad += 8; }
+      const X = clamp(p.x + vx * 0.4, 14, W - 14), Y = clamp(p.y + vy * 0.4, s.top, s.H - 48), v = -bad * 3 - Math.max(0, Math.abs(X - clamp(s.rival.x + this.off, 30, W - 30)) - 60) * 0.02 - Math.abs(Y - s.H * 0.8) * 0.012 + g() * 0.05; if (v > best) { best = v; bx = p.x + vx * 0.4; by = p.y + vy * 0.4; } }
     if (K.slip) { bx += (g() + g() - 1) * K.slip; by += (g() + g() - 1) * K.slip; }
     p.tx = bx; p.ty = by; if (s.charge >= 1 && (s.foe.n > 26 || g() < 0.03)) s.ulti();
   }
