@@ -1,5 +1,5 @@
-viko 20 2
-Le face-à-face : vaisseau contre vaisseau en 1 vs 1, premier à 6 manches, et le perdant de chaque manche choisit une amélioration.
+viko 21 2
+Face-à-face : tes tirs partent maintenant vers l’autre pilote, il suffit d’être à peu près en face. Un cadre doré l’entoure quand il est à portée. Beaucoup moins de projectiles viennent des côtés. Les onze vaisseaux sont rééquilibrés, surtout Kage et Hebi.
 f2388a728acb06ac8235485f8ad7296da3a08f369bc82639829778e87ad2a432 49202 index.html
 b90a7619793f50d5bdd6f17d6fa434a5cd81717112450e0ed460cfd5e49cdae8 9204 fonts/arcade-ext.woff2
 232c51e3a989c5db819c4b73a367ab12c018678b23e87868f2a1d02054a23b25 12012 fonts/arcade.woff2
@@ -128,17 +128,17 @@ d529418d34b0fd04699895f0ea1794fcf76bf559d46c00ea8371a69c658d6a6e 23930 js/audio.
 4551a80574a093611a2db10854b807dfd81e404156f29e72d655b24443a52f6c 2370 js/bullets.js
 51854370800b0fc22ccbb0a455a8cfe7edcb0536fecd30a451743369bbb6291e 5252 js/carnet.js
 04279c1160121336b9407b38b69f2187cdb8dad56d5c21ce2a11c26c5e49939c 8642 js/drill.js
-726b20b9ceb0fe04b2041f0f04df8a83916461b4b0d3cd0afde073abb1f8ccfb 17484 js/face.js
+a52d029001b77cf9f58cc7ac134843bad3aea9eb9410fcfd52b238675670048e 19064 js/face.js
 7e97d9a94f048f53e41260b486f5b03171f579d821528e4e5cf28b2ac516a996 411331 js/frames.js
 ca2ecc367bf30644e7c96691878345a107716b6ff33f206625f3dd758923f313 8237 js/live.js
-6067fa3b7328a38d003f1875696b0bc16422f50ddd27e4eb56eec52fdc30323f 109537 js/main.js
+2e125011dfb3ec725ff78368368751ac5ee7b72ffce307468df32f90a659f83f 109603 js/main.js
 4ea3659fa17d1e3dbd89cf721b8bc6a98033de9e601282509b5c838107d9ef42 5268 js/modes.js
 52dc2af3f8e710f1f518191a16719ec1d0bbab4762cc7bec6fa7f662e030f71a 1842 js/pact.js
 35b9957242799893556b64ff587c0f17a9d8b671e9e9be70564feab94f6d042b 11592 js/patterns.js
 6b0258dbe3caae278134e43b08d69820a9723ab1ae82c4ac365d9b839ad3131c 1561258 js/phaser.min.js
 5ee425a85ccb7eb3792c9a8cc7562916ab0403ceabfc3311a46de873d600b8a8 5899 js/pilot.js
 dda5bc0323a2cf153a6544952dbe76ac6f167ffd3c57fffff6d7bf0e93f0a8c6 560 js/rank.js
-371a6d3653cfc011ca6e31cd73aebac06b767aceeb9e88c3332a040787aafe4f 53810 js/render.js
+cdd81068982303763e47e0acaa2d2fe9a717bcc8af28776da96752455e20cce9 54194 js/render.js
 1b3f934cb0b7aee36dfe9dd4ef83c08e007fcb830fd57d1fe262bad62edf5ac0 4507 js/ships.js
 2c514f6ad3f409fc8021f883a753fc3ed36a8d0b90ebf1b5754a62df59aa9461 92661 js/sim.js
 877edccf0c2f5774181ad0edf5d06c7ee10998855e3f0be0b31e0286663806be 4816 js/story.js
