@@ -64,7 +64,7 @@ export const ONLY = [
   { ship: 'kitsune', id: 'xTails', name: 'Neuf queues', text: 'Ton leurre dévore les tirs qui le touchent.' },
   { ship: 'karasu', id: 'xFlock', name: 'Ricochet', text: 'Après un impact, tes tirs repartent vers un autre ennemi.' },
   { ship: 'karasu', id: 'xEye', name: 'Œil du corbeau', text: 'Élites, duels et boss encaissent 35 % de plus.' },
-  { ship: 'kuma', id: 'xBlast', name: 'Souffle', text: 'Tes explosions effacent les tirs ennemis.' },
+  { ship: 'kuma', id: 'xBlast', name: 'Souffle', text: 'Toutes les 2,5 secondes, une de tes explosions efface les tirs autour d’elle.' },
   { ship: 'kuma', id: 'xShard', name: 'Fragmentation', text: 'Un impact sur deux lance un missile.' },
   { ship: 'hoshi', id: 'xTail', name: 'Longue traîne', text: 'Quatre écailles de plus, et elles repoussent presque deux fois plus vite.' },
   { ship: 'hoshi', id: 'xStars', name: 'Pluie d’étoiles', text: 'Chaque écaille touchée riposte avec deux étoiles filantes.' },

@@ -90,6 +90,7 @@ export class Audio {
       case 'countgo': T('square', 880, 880, t, 0.5, 0.2, S, { cut: 3600 }); T('sine', 440, 440, t, 0.5, 0.25, S); H(t, 0.4, 0.3, S, 'highpass', 5000, 1500); break;
       case 'supwin': [76, 81, 85, 88].forEach((m, i) => T('square', N(m), N(m), t + i * 0.07, 0.2, 0.12, S, { cut: 3800 })); break;
       case 'supout': [69, 64, 61].forEach((m, i) => T('triangle', N(m), N(m), t + i * 0.12, 0.2, 0.18, S)); break;
+      case 'aid': T('sawtooth', 220, 330, t, 0.16, 0.13, S, { cut: 1400 }); T('sawtooth', 220, 440, t + 0.2, 0.26, 0.15, S, { cut: 1700 }); break;
       case 'buy': [83, 88, 95].forEach((m, i) => T('square', N(m), N(m), t + i * 0.06, 0.16, 0.13, S, { cut: 4200 })); H(t, 0.05, 0.2, S, 'highpass', 6000, 4000); break;
       case 'nope': for (const d of [0, 0.12]) T('square', 150, 130, t + d, 0.08, 0.14, S, { cut: 900 }); break;
       case 'reborn': H(t, 1, 0.7, S, 'bandpass', 500, 2600, 1); [57, 64, 69, 76, 81].forEach((m, i) => T('sawtooth', N(m), N(m), t + i * 0.09, 0.5, 0.14, S, { cut: 2600 })); break;

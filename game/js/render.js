@@ -118,6 +118,8 @@ export function makeScene(P, host) {
         case 'roar': this.ring(e.x, e.y, 10, 420, 0.8, GLOW[sim.st.kind]); this.ring(e.x, e.y, 10, 300, 0.6, 0xffffff, 0.5); this.flashOf(0.45, GLOW[sim.st.kind]); this.bump(0.8); break;
         case 'zap': this.zaps.push({ pts: e.pts, t: 0.14 }); break;
         case 'clear': this.ring(W / 2, this.H * 0.5, 10, 440, 0.9, 0xffd24a, 0.4); break;
+        case 'gust': this.ring(e.x, e.y, 14, 62, 0.35, 0xffd98a, 0.95); break;
+        case 'aid': this.ring(e.x, e.y, 30, 210, 0.7, 0xff5a4a, 0.8); break;
         case 'heal': this.ring(this.ship.x, this.ship.y, 6, 60, 0.4, 0xb6ec48); break;
       }
     }
